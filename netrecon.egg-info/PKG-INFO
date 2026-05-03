@@ -1,0 +1,19 @@
+Metadata-Version: 2.4
+Name: netrecon
+Version: 1.0.0
+Summary: WiFi & Network Security Testing CLI — College Project
+Author: Ram Kumar
+Classifier: Programming Language :: Python :: 3
+Classifier: Topic :: Security
+Classifier: Environment :: Console
+Requires-Python: >=3.9
+Requires-Dist: typer[all]>=0.9.0
+Requires-Dist: rich>=13.0.0
+Requires-Dist: scapy>=2.5.0
+Requires-Dist: psutil>=5.9.0
+Requires-Dist: InquirerPy>=0.3.4
+Dynamic: author
+Dynamic: classifier
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary

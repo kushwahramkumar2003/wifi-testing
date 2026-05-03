@@ -1,0 +1,31 @@
+# Python & Environment
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Project Specific
+output/
+# If there are large wordlists, you might want to ignore them, 
+# but keep the folder structure
+wordlists/*
+!wordlists/.keep
+
+# Temporary and log files
+*.log
+*.cap
+*.csv
+*.netxml
+
+# IDEs & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

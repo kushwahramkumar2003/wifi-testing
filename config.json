@@ -1,0 +1,19 @@
+{
+    "default_interface": "wlan0",
+    "monitor_interface": "wlan0mon",
+    "wordlist_dir": "./wordlists",
+    "output_dir": "./output",
+    "default_wordlist": "./wordlists/rockyou.txt",
+    "tools": {
+        "aircrack-ng": "/usr/bin/aircrack-ng",
+        "airmon-ng": "/usr/bin/airmon-ng",
+        "airodump-ng": "/usr/bin/airodump-ng",
+        "aireplay-ng": "/usr/bin/aireplay-ng",
+        "hashcat": "/usr/bin/hashcat",
+        "iwconfig": "/usr/bin/iwconfig",
+        "iw": "/usr/sbin/iw"
+    },
+    "scan_timeout": 30,
+    "deauth_default_count": 10,
+    "handshake_timeout": 60
+}
