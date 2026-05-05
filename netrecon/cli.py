@@ -6,6 +6,7 @@ Access via: netrecon --cli [command] [options]
 import typer
 from netrecon.utils.console import print_banner, console
 from netrecon.commands import recon, wifi, crack, stress, utils, mitm, spoof, sniff, scan, report, dashboard
+from netrecon.commands.plugins import plugins_app, profile_app
 from netrecon.config_manager import config_manager
 from netrecon.utils.logger import setup_logger
 
@@ -18,18 +19,21 @@ app = typer.Typer(
     pretty_exceptions_show_locals=False,
 )
 
-app.add_typer(recon.app, name="recon")
-app.add_typer(wifi.app, name="wifi")
-app.add_typer(crack.app, name="crack")
-app.add_typer(stress.app, name="stress")
-app.add_typer(utils.app, name="utils")
-app.add_typer(mitm.app, name="mitm")
-app.add_typer(spoof.app, name="spoof")
-app.add_typer(sniff.app, name="sniff")
-app.add_typer(scan.app, name="scan")
-app.add_typer(report.app, name="report")
-app.add_typer(dashboard.app, name="dashboard")
-app.add_typer(dashboard.app, name="tui")
+app.add_typer(recon.app,      name="recon")
+app.add_typer(wifi.app,       name="wifi")
+app.add_typer(crack.app,      name="crack")
+app.add_typer(stress.app,     name="stress")
+app.add_typer(stress.app,     name="dos")
+app.add_typer(utils.app,      name="utils")
+app.add_typer(mitm.app,       name="mitm")
+app.add_typer(spoof.app,      name="spoof")
+app.add_typer(sniff.app,      name="sniff")
+app.add_typer(scan.app,       name="scan")
+app.add_typer(report.app,     name="report")
+app.add_typer(dashboard.app,  name="dashboard")
+app.add_typer(dashboard.app,  name="tui")
+app.add_typer(plugins_app,    name="plugins")
+app.add_typer(profile_app,    name="profile")
 
 
 @app.callback(invoke_without_command=True)

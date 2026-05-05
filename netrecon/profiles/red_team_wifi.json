@@ -1,0 +1,14 @@
+{
+  "name": "red_team_wifi",
+  "description": "Evil Twin + KARMA + credential harvest — full rogue AP workflow.",
+  "steps": [
+    {"module": "wifi",       "command": "scan",          "args": {"interface": null, "duration": 20}},
+    {"module": "wifi",       "command": "monitor",       "args": {"interface": null}},
+    {"module": "evil-twin",  "command": "start",         "args": {"ssid": null, "interface": null, "portal": "wifi", "channel": 6}},
+    {"module": "evil-twin",  "command": "karma",         "args": {"interface": null, "duration": 600}},
+    {"module": "sniff",      "command": "creds",         "args": {"interface": null, "duration": 600}},
+    {"module": "report",     "command": "generate",      "args": {"format": "html", "auto_open": false}}
+  ],
+  "requires_root": true,
+  "system_deps": ["hostapd", "dnsmasq", "airmon-ng"]
+}

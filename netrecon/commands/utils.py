@@ -252,3 +252,93 @@ def report(
         table.add_row(str(i), filename, ext, size_str)
 
     console.print(table)
+
+
+@app.command("update-oui")
+def update_oui(
+    url: Annotated[Optional[str], typer.Option("--url",
+        help="Custom OUI CSV URL (default: IEEE standards-oui.ieee.org)"
+    )] = None,
+    timeout: Annotated[int, typer.Option("--timeout",
+        help="Download timeout in seconds"
+    )] = 30,
+):
+    """🔄 Download & refresh the IEEE OUI vendor database.
+
+    Downloads the official OUI CSV from IEEE, parses all vendor entries,
+    and updates netrecon/data/oui_vendors.json.  Run this periodically
+    to get new vendor prefixes.
+
+    \b
+    EXAMPLE
+      netrecon --cli utils update-oui
+      netrecon --cli utils update-oui --url https://my-mirror.local/oui.csv
+    """
+    import csv
+    import io
+    import json
+    import urllib.request
+    from pathlib import Path
+    from collections import defaultdict
+
+    OUI_URL  = url or "https://standards-oui.ieee.org/oui/oui.csv"
+    OUI_PATH = Path(__file__).parent.parent / "data" / "oui_vendors.json"
+
+    print_section("OUI Vendor Database Update")
+    print_info(f"Downloading from: {OUI_URL}")
+
+    try:
+        with console.status("[bright_cyan]Downloading OUI database…[/bright_cyan]"):
+            req = urllib.request.Request(
+                OUI_URL,
+                headers={"User-Agent": "NetRecon/2.0 OUI-Updater"},
+            )
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+
+    except Exception as exc:
+        print_error(f"Download failed: {exc}")
+        raise typer.Exit(1)
+
+    print_info(f"Downloaded {len(raw):,} bytes — parsing…")
+
+    # Parse CSV: Registry,Assignment,Organization Name,Organization Address
+    vendor_map: dict[str, list[str]] = defaultdict(list)
+    try:
+        reader = csv.DictReader(io.StringIO(raw))
+        for row in reader:
+            oui   = row.get("Assignment", "").strip()   # e.g. "A4C3F0"
+            name  = row.get("Organization Name", "").strip()
+            if not oui or not name or len(oui) != 6:
+                continue
+            # Format as "A4:C3:F0"
+            prefix = ":".join(oui[i:i+2].upper() for i in (0, 2, 4))
+            vendor_map[name].append(prefix)
+    except Exception as exc:
+        print_error(f"CSV parse error: {exc}")
+        raise typer.Exit(1)
+
+    n_vendors = len(vendor_map)
+    n_prefixes = sum(len(v) for v in vendor_map.values())
+    print_info(f"Parsed {n_vendors:,} vendors with {n_prefixes:,} OUI prefixes.")
+
+    # Load existing DB to preserve manual additions
+    existing: dict = {}
+    if OUI_PATH.exists():
+        try:
+            existing = json.loads(OUI_PATH.read_text()).get("vendors", {})
+        except Exception:
+            pass
+
+    # Merge: new overrides old for same vendor name
+    merged = {**existing, **{k: list(set(v)) for k, v in vendor_map.items()}}
+
+    OUI_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUI_PATH.write_text(json.dumps(
+        {"vendors": merged, "_updated": __import__("time").strftime("%Y-%m-%d")},
+        indent=2,
+    ))
+    print_success(
+        f"Saved {len(merged):,} vendors → {OUI_PATH}\n"
+        f"  Run `netrecon --cli spoof mac --list-vendors` to browse."
+    )

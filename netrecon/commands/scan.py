@@ -99,31 +99,36 @@ def hosts(
 def ports(
     target: Annotated[str, typer.Argument(help="Target IP address")],
     port_range: Annotated[str, typer.Option("-p", "--ports", help="Port range")] = "1-1024",
+    profile: Annotated[str | None, typer.Option("--profile", help="Nmap profile: quick, full, stealth, aggressive, vuln, custom args")] = None,
     timeout: Annotated[float, typer.Option("-t", "--timeout", help="Timeout per port")] = 1.0,
     save: Annotated[bool, typer.Option("--save", help="Save standalone report file")] = False,
 ):
-    """Run a safe port scan and persist it as a session."""
+    """Run TCP SYN scan or an Nmap profile scan and persist it as a session."""
     require_root()
     print_section("Port Discovery")
-    from netrecon.core.scanner import port_scan, display_ports
+    from netrecon.core.scanner import port_scan, display_ports, nmap_scan, display_nmap_results
     from netrecon.utils.reporter import save_scan_results
 
     if not validate_ip(target):
         raise typer.BadParameter(f"Invalid IP address: {target}")
-    if not validate_port_range(port_range):
+    if not profile and not validate_port_range(port_range):
         raise typer.BadParameter(f"Invalid port range: {port_range}")
-    ports_list = parse_port_range(port_range)
+    ports_list = parse_port_range(port_range) if not profile else []
 
     attack = session.start_attack_session("port_discovery", target_ip=target)
-    session.record_attack_event("port_scan_started", "running", details={"ports": len(ports_list), "timeout": timeout})
+    session.record_attack_event("port_scan_started", "running", details={"ports": len(ports_list), "timeout": timeout, "profile": profile})
     try:
-        results = port_scan(target, ports_list, timeout)
-        display_ports(results, target)
+        if profile:
+            results = nmap_scan(target, profile, output_dir=f"output/sessions/{attack.session_id}")
+            display_nmap_results(results, target)
+        else:
+            results = port_scan(target, ports_list, timeout)
+            display_ports(results, target)
         output_files = []
         if save and results:
             output_files.append(save_scan_results(results, "port_scan"))
         session.complete_attack_session(
-            results={"open_ports": results},
+            results={"open_ports": results, "profile": profile},
             output_files=output_files,
             status="completed",
         )
@@ -185,6 +190,7 @@ def wifi(
     print_section("WiFi Environment Scan")
     from netrecon.core.wifi_manager import (
         scan_networks, display_networks, analyze_channel_usage, display_channel_analysis,
+        display_rssi_histogram,
     )
     from netrecon.utils.reporter import save_scan_results
 
@@ -197,6 +203,7 @@ def wifi(
             analysis = analyze_channel_usage(networks)
             if map_view:
                 display_channel_analysis(analysis)
+                display_rssi_histogram(networks)
         else:
             analysis = {}
             print_warning("No networks found.")
@@ -229,7 +236,7 @@ def nmap(
     attack = session.start_attack_session("nmap_enrichment", target_ip=target)
     session.record_attack_event("nmap_started", "running", details={"profile": profile_name})
     try:
-        results = nmap_scan(target, profile_name)
+        results = nmap_scan(target, profile_name, output_dir=f"output/sessions/{attack.session_id}")
         if results:
             display_nmap_results(results, target)
         else:
@@ -277,6 +284,94 @@ def topology(
         raise
 
 
+@app.command("sweep")
+def sweep(
+    subnet: Annotated[str, typer.Argument(help="Target subnet/CIDR")],
+    ports: Annotated[str, typer.Option("-p", "--ports", help="Port range for masscan")] = "1-65535",
+    rate: Annotated[int, typer.Option("--rate", help="Masscan rate: 1000 slow, 10000 medium, 100000 fast")] = 10000,
+    enrich: Annotated[bool, typer.Option("--enrich", help="Feed masscan results into targeted nmap -sV")] = False,
+):
+    """Run a masscan port sweep and optionally enrich with Nmap."""
+    require_root()
+    print_section("Masscan Sweep")
+    from netrecon.core.scanner import masscan_sweep, masscan_then_nmap, display_masscan_results, display_nmap_results
+    if enrich:
+        results = masscan_then_nmap(subnet, rate=rate)
+        display_nmap_results(results, subnet)
+    else:
+        results = masscan_sweep(subnet, ports=ports, rate=rate)
+        display_masscan_results(results, subnet)
+
+
+@app.command("passive")
+def passive(
+    interface: Annotated[str, typer.Option("-i", "--interface", help="Interface to sniff")] = "eth0",
+    duration: Annotated[int, typer.Option("--duration", help="Sniff duration seconds")] = 60,
+):
+    """Passively fingerprint host OSes from TCP SYN packets."""
+    require_root()
+    print_section("Passive OS Fingerprinting")
+    from netrecon.core.scanner import passive_os_fingerprint, display_os_fingerprints
+    results = passive_os_fingerprint(interface, duration)
+    if results:
+        display_os_fingerprints(results)
+    else:
+        print_warning("No TCP SYN signatures observed.")
+
+
+@app.command("cve")
+def cve(
+    target: Annotated[str, typer.Argument(help="Target IP")],
+    port_range: Annotated[str, typer.Option("-p", "--ports", help="Ports to banner-grab before CVE matching")] = "21,22,23,25,80,443,445,1883,3306,3389,5432,8080,8443",
+):
+    """Run banner detection and match versions against the local CVE cache."""
+    print_section("CVE Cross Reference")
+    from netrecon.core.scanner import cve_scan, display_cves
+    if not validate_ip(target):
+        raise typer.BadParameter(f"Invalid IP address: {target}")
+    if not validate_port_range(port_range):
+        raise typer.BadParameter(f"Invalid port range: {port_range}")
+    findings = cve_scan(target, parse_port_range(port_range))
+    if findings:
+        display_cves(findings)
+    else:
+        print_warning("No local CVE matches found.")
+
+
+@app.command("update-cve-db")
+def update_cve_db():
+    """Refresh the bundled offline CVE cache."""
+    print_section("Update CVE Cache")
+    from netrecon.core.scanner import update_cve_cache
+    path = update_cve_cache()
+    print_info(f"CVE cache ready: {path}")
+
+
+@app.command("iot")
+def iot(
+    target: Annotated[str | None, typer.Option("-t", "--target", help="Specific host to inspect")] = None,
+    interface: Annotated[str, typer.Option("-i", "--interface", help="Interface for local host discovery")] = "eth0",
+    network: Annotated[str | None, typer.Option("-n", "--network", help="Network CIDR if target omitted")] = None,
+):
+    """Discover IoT-relevant services on a target or local subnet hosts."""
+    require_root()
+    print_section("IoT Device Discovery")
+    from netrecon.core.scanner import arp_scan, iot_discovery, display_iot_findings
+    from netrecon.utils.interface import get_interface_network
+    targets = []
+    if target:
+        targets = [target]
+    else:
+        network = network or get_interface_network(interface)
+        if not network:
+            raise typer.BadParameter("Provide --target or a detectable/provided --network")
+        targets = [h["ip"] for h in arp_scan(interface, network, 3)]
+    for host in targets:
+        findings = iot_discovery(host)
+        if findings:
+            display_iot_findings(findings, host)
+
+
 @app.command("all")
 def scan_all(
     interface: Annotated[str, typer.Option("-i", "--interface", help="Primary network interface")] = "wlan0",
@@ -293,6 +388,7 @@ def scan_all(
     from netrecon.core.scanner import (
         arp_scan, display_hosts, port_scan, display_ports, banner_grab, display_banners,
         nmap_scan, display_nmap_results, topology_snapshot, display_topology,
+        passive_os_fingerprint, cve_scan, iot_discovery,
     )
     from netrecon.core.wifi_manager import (
         scan_networks, display_networks, analyze_channel_usage, display_channel_analysis,
@@ -326,6 +422,9 @@ def scan_all(
         ports_results = []
         banner_results = []
         nmap_results = []
+        passive_results = []
+        cve_results = []
+        iot_results = {}
         topology_results = {}
 
         if selected_target:
@@ -348,6 +447,12 @@ def scan_all(
             topology_results = topology_snapshot(selected_target)
             display_topology(topology_results)
             session.record_attack_event("topology_complete", "completed", details={"nat_boundary": topology_results.get("nat_boundary", False)})
+
+            cve_results = cve_scan(selected_target, banner_ports)
+            session.record_attack_event("cve_complete", "completed", details={"count": len(cve_results)})
+
+            iot_results[selected_target] = iot_discovery(selected_target)
+            session.record_attack_event("iot_complete", "completed", details={"count": len(iot_results[selected_target])})
         else:
             print_warning("No target selected for ports/banner/nmap/topology stages.")
 
@@ -361,6 +466,12 @@ def scan_all(
                 display_channel_analysis(wifi_analysis)
             session.record_attack_event("wifi_complete", "completed", details={"count": len(wifi_results)})
 
+        try:
+            passive_results = passive_os_fingerprint(interface, 10)
+            session.record_attack_event("passive_os_complete", "completed", details={"count": len(passive_results)})
+        except Exception:
+            passive_results = []
+
         session.complete_attack_session(
             results={
                 "discovered_hosts": hosts_results,
@@ -370,6 +481,9 @@ def scan_all(
                 "topology": topology_results,
                 "wifi_networks": wifi_results,
                 "wifi_channel_analysis": wifi_analysis,
+                "passive_os": passive_results,
+                "cve_findings": cve_results,
+                "iot_findings": iot_results,
             },
             status="completed",
         )

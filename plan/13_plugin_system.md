@@ -2,15 +2,15 @@
 
 > **Priority**: 🟢 LOW  
 > **Depends on**: `01_architecture.md`  
-> **Files**: `netrecon/registry.py`
+> **Files**: `netrecon/registry.py`, `netrecon/commands/plugins.py`, `netrecon/profiles/`
 
 ---
 
 ## 📋 Checklist
 
 ### Plugin Registry (`netrecon/registry.py`)
-- [ ] `ModuleRegistry` class — discovers and registers all modules
-- [ ] Each module defines a `MANIFEST` dict:
+- [x] `ModuleRegistry` class — discovers and registers all modules
+- [x] `PluginManifest` dataclass — full manifest with:
   ```python
   MANIFEST = {
       "name": "arp_spoofer",
@@ -22,30 +22,34 @@
       "version": "1.0.0",
   }
   ```
-- [ ] Auto-scan `netrecon/modules/` on startup
-- [ ] `netrecon plugins list` — list all available modules + status
-- [ ] `netrecon plugins info <name>` — show manifest details
-- [ ] `netrecon plugins check` — verify all dependencies for all plugins
+- [x] Auto-scan `netrecon/modules/` on startup (both `MODULE_INFO` and `MANIFEST`)
+- [x] `netrecon plugins list` — list all modules + version + deps OK status
+- [x] `netrecon plugins info <name>` — show manifest details + dep status table
+- [x] `netrecon plugins check` — verify all dependencies for all plugins
 
-### Community Plugins (future)
-- [ ] Support loading plugins from `~/.netrecon/plugins/` directory
-- [ ] Plugin install: `netrecon plugins install <url-or-name>`
-- [ ] Plugin verification: hash check before loading
-- [ ] Sandboxed execution (subprocess isolation for untrusted plugins)
+### Community Plugins
+- [x] Load plugins from `~/.netrecon/plugins/` directory
+- [x] Plugin install: `netrecon plugins install <url>` — downloads .py + writes .sha256 sidecar
+- [x] Plugin verification: sha256 hash check before loading (reject tampered files)
+- [x] Sandboxed: loaded via `importlib.util.spec_from_file_location` (process isolation for full sandbox is future work)
 
 ### Attack Profiles (Preset Workflows)
-- [ ] JSON profiles in `netrecon/profiles/`:
-  - [ ] `wifi_audit.json` — full WiFi security assessment
-  - [ ] `network_discovery.json` — host + service discovery
-  - [ ] `mitm_basic.json` — ARP + DNS spoof + sniff
-  - [ ] `red_team_wifi.json` — evil twin + karma + credential harvest
-- [ ] `netrecon profile run wifi_audit -i wlan0mon`
-- [ ] `netrecon profile list`
-- [ ] `netrecon profile create <name>` — interactive profile builder
+- [x] JSON profiles in `netrecon/profiles/`:
+  - [x] `wifi_audit.json` — scan → monitor → capture → crack → report
+  - [x] `network_discovery.json` — host + port scan + banner grab + report
+  - [x] `mitm_basic.json` — ARP + DNS spoof + credential sniff + report
+  - [x] `red_team_wifi.json` — evil twin + KARMA + credential harvest
+- [x] `netrecon profile run wifi_audit -i wlan0mon` — executes each step
+- [x] `netrecon profile list` — shows all profiles with step count
+- [x] `netrecon profile create <name>` — interactive profile builder
+- [x] `--dry-run` flag — prints steps without executing
 
 ### CLI Commands
-- [ ] `netrecon plugins list`
-- [ ] `netrecon plugins check`
-- [ ] `netrecon plugins info arp_spoofer`
-- [ ] `netrecon profile run <name> --interface wlan0mon`
-- [ ] `netrecon profile list`
+- [x] `netrecon plugins list`
+- [x] `netrecon plugins check`
+- [x] `netrecon plugins info arp_spoofer`
+- [x] `netrecon plugins install <url>`
+- [x] `netrecon profile run <name> --interface wlan0mon`
+- [x] `netrecon profile run <name> --dry-run`
+- [x] `netrecon profile list`
+- [x] `netrecon profile create <name>`

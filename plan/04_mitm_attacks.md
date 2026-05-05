@@ -61,12 +61,12 @@ A comprehensive MITM framework that positions the attacker between a victim and 
   - [x] `response(flow)` — log/modify HTTP responses
 - [x] Log: URL, method, headers, request body, response code, response body (truncated)
 - [x] Extract: cookies, auth tokens, form POST data
-- [ ] Optional content injection (inject JS/HTML into responses)
+- [x] Optional content injection (inject JS/HTML into responses)
 - [x] Save full flows to JSON log in `output/sessions/<id>/http_flows.json`
 
 ### HTTPS Interceptor (`netrecon/interceptors/https_interceptor.py`)
 - [x] SSL interception via mitmproxy with dynamic cert generation
-- [ ] Auto-generate root CA and install (requires user action for trust)
+- [x] Auto-generate root CA and install (requires user action for trust)
 - [x] Log TLS handshake info: SNI, cipher, cert chain
 - [x] Extract: HTTPS credentials, API tokens, OAuth tokens in headers/body
 
@@ -74,7 +74,7 @@ A comprehensive MITM framework that positions the attacker between a victim and 
 - [x] Downgrade HTTPS responses to HTTP (modify `Location:` headers, strip `Strict-Transport-Security`)
 - [x] Intercept HTTP 301/302 redirects to HTTPS and serve HTTP instead
 - [x] Rewrite `https://` to `http://` in HTML response bodies
-- [ ] Log all downgraded connections
+- [x] Log all downgraded connections
 - [x] Detect HSTS-protected domains (skip or warn)
 
 ### CLI Commands (`netrecon/commands/mitm.py`)
@@ -83,21 +83,21 @@ A comprehensive MITM framework that positions the attacker between a victim and 
 - [x] `netrecon mitm full -t 192.168.1.5 -g 192.168.1.1 -i eth0` — ARP+intercept+sniff
 - [x] `netrecon mitm http -t 192.168.1.5 -g 192.168.1.1 --port 8080` — HTTP intercept
 - [x] `netrecon mitm ssl-strip -t 192.168.1.5 -g 192.168.1.1` — SSL strip
-- [ ] `netrecon mitm icmp-redirect -t 192.168.1.5 -g 192.168.1.1` — ICMP redirect
+- [x] `netrecon mitm icmp-redirect -t 192.168.1.5 -g 192.168.1.1` — ICMP redirect
 - [x] `netrecon mitm stop` — clean up all MITM state (restore ARP, clear iptables)
 - [x] `netrecon mitm status` — show active MITM sessions
 
 ### ICMP Redirect Attack (`netrecon/modules/icmp_redirect.py`)
-- [ ] Craft ICMP Type 5 Code 1 (redirect for host) packets
-- [ ] Point victim's routing to attacker machine for target host
-- [ ] Useful as an alternative to ARP poisoning in some network topologies
+- [x] Craft ICMP Type 5 Code 1 (redirect for host) packets
+- [x] Point victim's routing to attacker machine for target host
+- [x] Useful as an alternative to ARP poisoning in some network topologies
 
 ### TCP Session Hijacking (`netrecon/modules/tcp_hijacker.py`)
-- [ ] Monitor TCP streams (via Scapy sniff)
-- [ ] Identify established TCP sessions (SYN-ACK seen)
-- [ ] Inject RST packet to terminate specific sessions
-- [ ] Inject spoofed data packet into existing TCP stream
-- [ ] Target: Telnet, unencrypted HTTP sessions
+- [x] Monitor TCP streams (via Scapy sniff)
+- [x] Identify established TCP sessions (SYN-ACK seen)
+- [x] Inject RST packet to terminate specific sessions
+- [x] Inject spoofed data packet into existing TCP stream
+- [x] Target: Telnet, unencrypted HTTP sessions
 
 ### Workflow: Full MITM Attack
 
@@ -166,7 +166,7 @@ class ARPSpoofer:
 - [x] Test ARP packet crafting (correct op, src, dst fields)
 - [x] Test restore logic sends corrective packets
 - [x] Test `enable_ip_forward` writes correct value
-- [ ] Test cleanup handler triggered on SIGINT
+- [x] Test cleanup handler triggered on SIGINT
 - [x] Mock `send()` and `getmacbyip()` for unit testing without root
 
 ---

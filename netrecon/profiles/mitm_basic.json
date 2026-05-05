@@ -1,0 +1,13 @@
+{
+  "name": "mitm_basic",
+  "description": "Basic MITM — ARP poison + DNS spoof + packet sniff.",
+  "steps": [
+    {"module": "recon",  "command": "hosts",    "args": {"interface": null}},
+    {"module": "spoof",  "command": "arp",       "args": {"target": null, "gateway": null, "interface": null, "interval": 2}},
+    {"module": "spoof",  "command": "dns",       "args": {"interface": null, "preset": "redirect-all", "redirect_ip": null}},
+    {"module": "sniff",  "command": "creds",     "args": {"interface": null, "duration": 300}},
+    {"module": "report", "command": "generate",  "args": {"format": "html", "auto_open": false}}
+  ],
+  "requires_root": true,
+  "system_deps": ["arpspoof"]
+}

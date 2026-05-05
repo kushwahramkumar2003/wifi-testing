@@ -620,6 +620,55 @@ def display_channel_analysis(summary: dict):
     table.add_row("Hidden Networks", str(summary["hidden_networks"]))
     table.add_row("Weak Security", weak)
     console.print(table)
+    display_rf_heatmap(summary)
+
+
+def build_rssi_histogram(networks: list[dict]) -> list[dict]:
+    """Bucket APs by RSSI for a simple RF signal histogram."""
+    buckets = [
+        ("excellent", -50, 0),
+        ("good", -67, -51),
+        ("fair", -80, -68),
+        ("weak", -200, -81),
+    ]
+    counts = {name: 0 for name, _lo, _hi in buckets}
+    for net in networks:
+        try:
+            rssi = int(str(net.get("power", "-100")).strip())
+        except Exception:
+            rssi = -100
+        for name, lo, hi in buckets:
+            if lo <= rssi <= hi:
+                counts[name] += 1
+                break
+    return [{"bucket": name, "count": count} for name, count in counts.items()]
+
+
+def display_rf_heatmap(summary: dict):
+    """Render channel utilization as a compact Rich bar chart."""
+    counts = summary.get("channel_counts", {})
+    if not counts:
+        return
+    table = make_table("WiFi RF Channel Heat Map", [
+        ("Channel", "key"), ("APs", "accent"), ("Utilization", "value"),
+    ])
+    max_count = max(counts.values()) if counts else 1
+    for ch in sorted(counts):
+        count = counts[ch]
+        bar_len = max(1, int((count / max_count) * 24))
+        color = "red" if count >= max_count and count > 2 else "yellow" if count > 1 else "green"
+        table.add_row(str(ch), str(count), f"[{color}]{'█' * bar_len}[/{color}]")
+    console.print(table)
+
+
+def display_rssi_histogram(networks: list[dict]):
+    table = make_table("WiFi RSSI Histogram", [("Signal", "key"), ("APs", "accent"), ("Bar", "value")])
+    hist = build_rssi_histogram(networks)
+    max_count = max((row["count"] for row in hist), default=1)
+    for row in hist:
+        bar_len = int((row["count"] / max_count) * 24) if max_count else 0
+        table.add_row(row["bucket"], str(row["count"]), "█" * bar_len)
+    console.print(table)
 
 
 def scan_clients(interface: str, ap_bssid: str, channel: int, duration: int = 15) -> list[dict]:

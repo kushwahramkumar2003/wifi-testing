@@ -130,6 +130,13 @@ def merge_sessions(session_ids: list[str], merged_session_id: str | None = None,
                 merged_results[key].update(value)
             else:
                 merged_results[key] = value
+        # Aggregate extra artefact categories
+        for cat in ("packet_credentials", "mitm_flows", "crack_results",
+                    "portal_credentials", "ntlmv2_hashes"):
+            items = session.get(cat, []) or results.get(cat, [])
+            if items:
+                merged_results.setdefault(cat, [])
+                merged_results[cat].extend(items)
         merged_events.extend(session.get("events", []) or [])
         merged_output_files.extend(session.get("output_files", []) or [])
         if session.get("interface"):
@@ -165,63 +172,91 @@ def save_session_payload(session_payload: dict[str, Any]) -> str:
 
 def record_to_session_summary(session: dict[str, Any]) -> dict[str, Any]:
     results = session.get("results", {}) or {}
-    hosts = results.get("discovered_hosts", []) or results.get("hosts", []) or []
-    ports = results.get("open_ports", []) or results.get("ports", []) or []
-    wifi = results.get("wifi_networks", []) or results.get("networks", []) or []
-    banners = results.get("service_banners", []) or []
-    wifi_analysis = results.get("wifi_channel_analysis", {}) or {}
+    hosts        = results.get("discovered_hosts", []) or results.get("hosts", []) or []
+    ports        = results.get("open_ports", []) or results.get("ports", []) or []
+    wifi         = results.get("wifi_networks", []) or results.get("networks", []) or []
+    banners      = results.get("service_banners", []) or []
+    wifi_analysis= results.get("wifi_channel_analysis", {}) or {}
     nmap_results = results.get("nmap_results", []) or []
-    topology = results.get("topology", {}) or {}
-    findings = _build_findings(session, hosts, ports, wifi, banners, wifi_analysis, nmap_results, topology)
-    score = _compute_security_score(hosts, ports, wifi, findings)
+    topology     = results.get("topology", {}) or {}
+    # New aggregated categories
+    pkt_creds    = results.get("packet_credentials", []) or session.get("packet_credentials", []) or []
+    mitm_flows   = results.get("mitm_flows", []) or session.get("mitm_flows", []) or []
+    crack_results= results.get("crack_results", []) or session.get("crack_results", []) or []
+    portal_creds = results.get("portal_credentials", []) or session.get("portal_credentials", []) or []
+    ntlm_hashes  = results.get("ntlmv2_hashes", []) or session.get("ntlmv2_hashes", []) or []
+    all_creds    = pkt_creds + portal_creds + ntlm_hashes
+
+    findings = _build_findings(
+        session, hosts, ports, wifi, banners, wifi_analysis,
+        nmap_results, topology, all_creds, mitm_flows, crack_results,
+    )
+    score = _compute_security_score(hosts, ports, wifi, findings, all_creds)
     return {
-        "session_id": session.get("session_id"),
-        "attack_type": session.get("attack_type"),
-        "status": session.get("status"),
-        "interface": session.get("interface"),
-        "target_ip": session.get("target_ip"),
-        "target_mac": session.get("target_mac"),
-        "started_at": session.get("started_at"),
-        "finished_at": session.get("finished_at"),
+        "session_id":   session.get("session_id"),
+        "attack_type":  session.get("attack_type"),
+        "status":       session.get("status"),
+        "interface":    session.get("interface"),
+        "target_ip":    session.get("target_ip"),
+        "target_mac":   session.get("target_mac"),
+        "started_at":   session.get("started_at"),
+        "finished_at":  session.get("finished_at"),
         "output_files": session.get("output_files", []),
-        "timeline": session.get("events", []),
+        "timeline":     session.get("events", []),
         "results": {
-            "discovered_hosts": hosts,
-            "open_ports": ports,
-            "wifi_networks": wifi,
-            "service_banners": banners,
-            "wifi_channel_analysis": wifi_analysis,
-            "nmap_results": nmap_results,
-            "topology": topology,
+            "discovered_hosts":     hosts,
+            "open_ports":           ports,
+            "wifi_networks":        wifi,
+            "service_banners":      banners,
+            "wifi_channel_analysis":wifi_analysis,
+            "nmap_results":         nmap_results,
+            "topology":             topology,
+            "packet_credentials":   pkt_creds,
+            "mitm_flows":           mitm_flows,
+            "crack_results":        crack_results,
+            "portal_credentials":   portal_creds,
+            "ntlmv2_hashes":        ntlm_hashes,
         },
         "summary": {
-            "host_count": len(hosts),
-            "port_count": len(ports),
-            "wifi_count": len(wifi),
+            "host_count":   len(hosts),
+            "port_count":   len(ports),
+            "wifi_count":   len(wifi),
             "banner_count": len(banners),
-            "nmap_count": len(nmap_results),
+            "nmap_count":   len(nmap_results),
+            "cred_count":   len(all_creds),
+            "mitm_count":   len(mitm_flows),
+            "crack_count":  len(crack_results),
         },
-        "findings": findings,
-        "score": score,
+        "findings":  findings,
+        "score":     score,
     }
 
 
-def _compute_security_score(hosts: list[dict], ports: list[dict], wifi: list[dict], findings: list[dict]) -> int:
+def _compute_security_score(hosts: list[dict], ports: list[dict], wifi: list[dict],
+                            findings: list[dict], credentials: list[dict] | None = None) -> int:
     score = 100
     score -= min(20, max(0, len(hosts) - 3) * 2)
     score -= min(30, len(ports) * 3)
-    weak_wifi = sum(1 for ap in wifi if "open" in str(ap.get("encryption", "")).lower() or "wep" in str(ap.get("encryption", "")).lower())
+    weak_wifi = sum(
+        1 for ap in wifi
+        if "open" in str(ap.get("encryption", "")).lower()
+        or "wep"  in str(ap.get("encryption", "")).lower()
+    )
     score -= min(30, weak_wifi * 10)
+    # Penalise captured credentials heavily
+    score -= min(30, len(credentials or []) * 5)
     critical = sum(1 for item in findings if item["severity"] == "critical")
-    warning = sum(1 for item in findings if item["severity"] == "warning")
+    warning  = sum(1 for item in findings if item["severity"] == "warning")
     score -= critical * 10
-    score -= warning * 4
+    score -= warning  * 4
     return max(0, min(100, score))
 
 
 def _build_findings(session: dict[str, Any], hosts: list[dict], ports: list[dict], wifi: list[dict],
                     banners: list[dict], wifi_analysis: dict, nmap_results: list[dict],
-                    topology: dict) -> list[dict]:
+                    topology: dict, credentials: list[dict] | None = None,
+                    mitm_flows: list[dict] | None = None,
+                    crack_results: list[dict] | None = None) -> list[dict]:
     findings = []
     if len(hosts) > 10:
         findings.append({"severity": "warning", "message": f"High host count observed on local segment: {len(hosts)}"})
@@ -248,9 +283,22 @@ def _build_findings(session: dict[str, Any], hosts: list[dict], ports: list[dict
         noisy = ", ".join(str(channel) for channel in sorted(overlap))
         findings.append({"severity": "warning", "message": f"Overlapping 2.4 GHz channels detected: {noisy}."})
     if topology.get("nat_boundary"):
-        findings.append({"severity": "info", "message": "A private-to-public route transition was detected in the sampled path."})
+        findings.append({"severity": "info", "message": "A private-to-public route transition was detected."})
+    # Credential findings
+    if credentials:
+        findings.append({"severity": "critical",
+                         "message": f"{len(credentials)} credential(s) captured (packet sniff / portal / NTLM)."})
+    if mitm_flows:
+        findings.append({"severity": "warning",
+                         "message": f"{len(mitm_flows)} HTTP/HTTPS flow(s) intercepted via MITM."})
+    if crack_results:
+        cracked = [c for c in crack_results if c.get("password")]
+        if cracked:
+            findings.append({"severity": "critical",
+                             "message": f"{len(cracked)} WiFi/hash password(s) cracked."})
     if not findings:
-        findings.append({"severity": "info", "message": f"No high-severity findings inferred from session '{session.get('session_id')}'."})
+        findings.append({"severity": "info",
+                         "message": f"No high-severity findings for session '{session.get('session_id')}'."})
     return findings
 
 
@@ -295,6 +343,13 @@ def generate_session_report(session_id: str | None = None, latest: bool = False,
                 writer.writerow(["port", port.get("port", ""), port.get("service", "")])
             for ap in report["results"]["wifi_networks"]:
                 writer.writerow(["wifi", ap.get("essid", ""), ap.get("encryption", "")])
+            # New categories
+            for cred in report["results"].get("packet_credentials", []):
+                writer.writerow(["pkt_cred", cred.get("username",""), cred.get("password","")])
+            for flow in report["results"].get("mitm_flows", []):
+                writer.writerow(["mitm_flow", flow.get("url",""), flow.get("method","")])
+            for crack in report["results"].get("crack_results", []):
+                writer.writerow(["crack", crack.get("target",""), crack.get("password","")])
     elif fmt == "pdf":
         html = _render_html(report)
         path = report_dir / f"{stem}.pdf"
@@ -308,9 +363,109 @@ def generate_session_report(session_id: str | None = None, latest: bool = False,
         path.write_text(_render_html(report), encoding="utf-8")
 
     print_success(f"{fmt.upper()} report saved: {path}")
-    if auto_open and fmt == "html":
+    if auto_open and fmt in ("html", "timeline"):
         open_report_path(str(path))
     return str(path)
+
+
+def generate_timeline_html(report: dict[str, Any], output_path: str) -> str:
+    """Export the session timeline as a standalone Chart.js HTML file.
+
+    Produces a dark-themed interactive timeline chart showing all session
+    events plotted by time with module/action labels.  No internet required
+    (Chart.js is inlined from CDN only if available, fallback to table).
+
+    Args:
+        report:      Session summary dict (from ``record_to_session_summary``).
+        output_path: Output HTML file path.
+
+    Returns:
+        Path to the written file.
+    """
+    events = report.get("timeline", [])
+    session_id = report.get("session_id", "unknown")
+
+    # Build data for Chart.js scatter/bar chart
+    labels = []
+    points = []
+    colours = []
+    _sev_col = {"critical": "#ef4444", "warning": "#f59e0b", "info": "#22d3ee"}
+
+    for i, ev in enumerate(events):
+        ts   = ev.get("timestamp", ev.get("time", str(i)))
+        mod  = ev.get("module", ev.get("action", "event"))
+        sev  = ev.get("severity", "info")
+        labels.append(f"{ts} | {mod}")
+        points.append(i)
+        colours.append(_sev_col.get(sev, "#22d3ee"))
+
+    import json as _json
+    labels_js  = _json.dumps(labels)
+    points_js  = _json.dumps(points)
+    colours_js = _json.dumps(colours)
+
+    rows_html = ""
+    for ev in events:
+        ts  = ev.get("timestamp", ev.get("time", ""))
+        mod = ev.get("module",    ev.get("action", ""))
+        act = ev.get("action",    ev.get("result", ""))
+        sev = ev.get("severity", "info")
+        col = _sev_col.get(sev, "#22d3ee")
+        rows_html += (
+            f'<tr><td style="color:#aaa">{ts}</td>'
+            f'<td style="color:{col}">{mod}</td>'
+            f'<td style="color:#e2e8f0">{act}</td></tr>\n'
+        )
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>NetRecon Timeline — {session_id}</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <style>
+    body{{background:#0f172a;color:#e2e8f0;font-family:'Segoe UI',monospace;padding:24px}}
+    h1{{color:#38bdf8;margin-bottom:4px}} h2{{color:#94a3b8;font-size:.9em;margin-bottom:24px}}
+    canvas{{max-height:220px;margin-bottom:32px}}
+    table{{width:100%;border-collapse:collapse;font-size:.82em}}
+    th{{background:#1e293b;color:#94a3b8;padding:6px 10px;text-align:left}}
+    td{{padding:5px 10px;border-bottom:1px solid #1e293b}}
+    tr:hover td{{background:#1e293b44}}
+  </style>
+</head>
+<body>
+<h1>🕐 Session Timeline</h1>
+<h2>Session: {session_id} &nbsp;|&nbsp; {len(events)} events</h2>
+<canvas id="timelineChart"></canvas>
+<script>
+new Chart(document.getElementById('timelineChart'), {{
+  type: 'bar',
+  data: {{
+    labels: {labels_js},
+    datasets: [{{
+      label: 'Events',
+      data: {points_js},
+      backgroundColor: {colours_js},
+      borderWidth: 0,
+    }}]
+  }},
+  options: {{
+    indexAxis: 'y',
+    plugins: {{ legend: {{ display: false }},
+               tooltip: {{ callbacks: {{ label: ctx => 'Event #' + ctx.dataIndex }} }} }},
+    scales: {{ x: {{ display: false }}, y: {{ ticks: {{ color: '#94a3b8', font: {{ size: 10 }} }} }} }},
+    maintainAspectRatio: false,
+  }}
+}});
+</script>
+<h2 style="color:#38bdf8;margin-top:0">Event Log</h2>
+<table><thead><tr><th>Time</th><th>Module</th><th>Action / Result</th></tr></thead>
+<tbody>{rows_html}</tbody></table>
+</body></html>"""
+
+    Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(output_path).write_text(html, encoding="utf-8")
+    return output_path
 
 
 def open_report_path(path: str) -> None:

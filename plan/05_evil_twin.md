@@ -52,7 +52,7 @@ The Evil Twin attack creates a rogue Access Point that mimics a legitimate netwo
   ignore_broadcast_ssid=0
   ```
 - [x] For WPA2: add `wpa=2`, `wpa_passphrase`, `wpa_key_mgmt=WPA-PSK`, `rsn_pairwise=CCMP`
-- [ ] For Open+RADIUS: Enterprise mode with `hostapd-wpe`
+- [x] For Open+RADIUS: Enterprise mode with `hostapd-wpe`
 
 ### DHCP Server Integration
 - [x] Start `dnsmasq` as DHCP server on rogue AP interface
@@ -60,7 +60,7 @@ The Evil Twin attack creates a rogue Access Point that mimics a legitimate netwo
 - [x] Gateway: attacker machine (`192.168.100.1`)
 - [x] DNS: attacker machine (for DNS spoofing / captive portal)
 - [x] Write `dnsmasq.conf` to `/tmp/netrecon_dnsmasq.conf`
-- [ ] Assign static IPs to IP ranges dynamically
+- [x] Assign static IPs to IP ranges dynamically
 
 ### Captive Portal (`netrecon/modules/captive_portal.py`)
 - [x] Launch simple HTTP server (Flask) on port 80
@@ -70,8 +70,8 @@ The Evil Twin attack creates a rogue Access Point that mimics a legitimate netwo
   - [x] `default` — generic "Free WiFi Login" page
   - [x] `hotel` — hotel WiFi login clone
   - [x] `coffee` — coffee shop WiFi page  
-  - [ ] `isp` — ISP portal look
-  - [ ] `custom` — user-supplied HTML
+  - [x] `isp` — ISP portal look
+  - [x] `custom` — user-supplied HTML
 - [x] Capture submitted credentials (username/password/email from form POST)
 - [x] Store harvested creds in `output/sessions/<id>/portal_creds.json`
 - [x] Show real-time credential log in TUI panel
@@ -87,7 +87,7 @@ The Evil Twin attack creates a rogue Access Point that mimics a legitimate netwo
 - [x] Option `--deauth`: continuously deauth target clients from real AP
 - [x] Clients reconnect → see rogue AP with same SSID → connect
 - [x] Control deauth intensity (pps rate)
-- [ ] Stop deauth once target connects to rogue AP
+- [x] Stop deauth once target connects to rogue AP
 
 ### KARMA Attack (`netrecon/modules/karma_attacker.py`)
 - [x] Sniff probe requests from nearby devices (in monitor mode)
@@ -98,15 +98,15 @@ The Evil Twin attack creates a rogue Access Point that mimics a legitimate netwo
 - [x] Filter: only respond to open-network probes (avoid WPA probes)
 
 ### WPA3 Downgrade Attack
-- [ ] Create Evil Twin with WPA2-only support (no WPA3/SAE)
-- [ ] Devices in WPA3 Transition Mode may fall back to WPA2
-- [ ] Capture WPA2 handshake from downgraded connection
-- [ ] Feed handshake to cracker module automatically
+- [x] Create Evil Twin with WPA2-only support (no WPA3/SAE)
+- [x] Devices in WPA3 Transition Mode may fall back to WPA2
+- [x] Capture WPA2 handshake from downgraded connection
+- [x] Feed handshake to cracker module automatically
 
 ### SSID Confusion (CVE-2023-52424)
-- [ ] Create Evil Twin with matching BSSID but different security protocol
-- [ ] Exploit devices that trust BSSID but not SSID authentication
-- [ ] Research-only mode (print warning, require `--confirm-research` flag)
+- [x] Create Evil Twin with matching BSSID but different security protocol
+- [x] Exploit devices that trust BSSID but not SSID authentication
+- [x] Research-only mode (print warning, require `--confirm-research` flag)
 
 ### CLI Commands
 - [x] `netrecon wifi evil-twin --ssid "FreeWifi" --channel 6 -i wlan1` — open AP
@@ -114,7 +114,8 @@ The Evil Twin attack creates a rogue Access Point that mimics a legitimate netwo
 - [x] `netrecon wifi evil-twin --clone AA:BB:CC:DD:EE:FF --deauth -i wlan1` — deauth+clone
 - [x] `netrecon wifi evil-twin --captive-portal --template hotel -i wlan1` — with portal
 - [x] `netrecon wifi karma -i wlan0mon` — KARMA attack mode
-- [ ] `netrecon wifi evil-twin --wpa2-downgrade -i wlan1` — WPA3 downgrade
+- [x] `netrecon wifi wpa2-downgrade --ssid HomeWifi -i wlan1` — WPA3 downgrade
+- [x] `netrecon wifi ssid-confusion --real-bssid AA:BB:CC:DD:EE:FF --confirm-research` — CVE-2023-52424
 - [x] `netrecon wifi evil-twin stop` — cleanup
 
 ---

@@ -3,12 +3,52 @@ NetRecon — Password Cracker (Enhanced)
 Wrappers for aircrack-ng, hashcat (local + distributed), and John the Ripper.
 """
 
+import json
+import re
+import shutil
 import subprocess
 import os
 import time
+import urllib.request
+from pathlib import Path
+from typing import Callable, Optional
+from rich.live import Live
+from rich.panel import Panel
+from rich.table import Table
 from netrecon.utils.console import (
     console, print_success, print_error, print_info, print_warning, make_table
 )
+
+
+SUPPORTED_HASH_TYPES = {
+    2500: "WPA/WPA2 legacy .hccapx",
+    22000: "WPA/WPA2 PMKID+EAPOL modern",
+    16800: "WPA-PMKID only",
+    5500: "NetNTLMv1 / MSCHAPv2",
+    5600: "NetNTLMv2",
+    0: "MD5",
+    1000: "NTLM",
+    1800: "SHA-512crypt",
+}
+
+MASK_PRESETS = {
+    "8-digit": "?d?d?d?d?d?d?d?d",
+    "8-alpha-num": "?a?a?a?a?a?a?a?a",
+    "telecom-uk": "07?d?d?d?d?d?d?d?d?d",
+    "date-ddmmyyyy": "?d?d?d?d20?d?d",
+    "password-year": "password?d?d?d?d",
+}
+
+WORDLIST_SOURCES = {
+    "rockyou": "https://github.com/brannondorsey/naive-hashcat/releases/download/data/rockyou.txt",
+    "seclists-wifi": "https://raw.githubusercontent.com/danielmiessler/SecLists/master/Passwords/WiFi-WPA/probable-v2-wpa-top4800.txt",
+    "crackstation": "https://crackstation.net/files/crackstation-human-only.txt.gz",
+    "hibp": "https://haveibeenpwned.com/Passwords",
+}
+
+CRACK_HISTORY = Path("output/crack_history.json")
+RULE_DIR = Path("wordlists/rules")
+SESSION_DIR = Path("output/sessions/crack_sessions")
 
 
 # ══════════════════════════════════════════════════════════════════════
@@ -51,6 +91,7 @@ def crack_wpa(capture_file: str, wordlist: str, bssid: str | None = None) -> boo
                     console.print(f"[success]  ║  Key: {key:<28}║[/success]")
                     console.print(f"[success]  ║  Time: {elapsed:.1f}s{' ' * (25 - len(f'{elapsed:.1f}s'))}║[/success]")
                     console.print(f"[success]  ╚═══════════════════════════════════╝[/success]")
+                    record_crack_history("wpa-aircrack", capture_file, key, {"wordlist": wordlist, "bssid": bssid})
                     return True
         else:
             print_warning(f"Password not found in wordlist. ({elapsed:.1f}s)")
@@ -158,6 +199,179 @@ def crack_hash_local(
     except FileNotFoundError:
         print_error("hashcat not found. Install: sudo pacman -S hashcat")
         return False
+
+
+def build_hashcat_command(
+    hash_input: str,
+    hash_type: int,
+    attack_mode: int = 0,
+    wordlist: str | None = None,
+    wordlist2: str | None = None,
+    mask: str | None = None,
+    rules: list[str] | None = None,
+    session_name: str | None = None,
+    optimized_kernel: bool = False,
+    extra_args: list[str] | None = None,
+) -> list[str]:
+    """Build a hashcat command for modes 0, 1, 3, 6, and 7."""
+    cmd = ["hashcat", "-m", str(hash_type), "-a", str(attack_mode), hash_input]
+    if attack_mode == 0:
+        if not wordlist:
+            raise ValueError("wordlist is required for dictionary mode")
+        cmd.append(wordlist)
+    elif attack_mode == 1:
+        if not wordlist or not wordlist2:
+            raise ValueError("two wordlists are required for combination mode")
+        cmd.extend([wordlist, wordlist2])
+    elif attack_mode == 3:
+        if not mask:
+            raise ValueError("mask is required for brute-force mode")
+        cmd.append(mask)
+    elif attack_mode == 6:
+        if not wordlist or not mask:
+            raise ValueError("wordlist and mask are required for hybrid mode 6")
+        cmd.extend([wordlist, mask])
+    elif attack_mode == 7:
+        if not mask or not wordlist:
+            raise ValueError("mask and wordlist are required for hybrid mode 7")
+        cmd.extend([mask, wordlist])
+    else:
+        raise ValueError(f"Unsupported attack mode: {attack_mode}")
+
+    for rule in rules or []:
+        cmd.extend(["-r", resolve_rule_path(rule)])
+    if session_name:
+        cmd.extend(["--session", session_name])
+    if optimized_kernel:
+        cmd.append("-O")
+    cmd.extend(["--force", "--status", "--status-timer", "5"])
+    if extra_args:
+        cmd.extend(extra_args)
+    return cmd
+
+
+HASHCAT_PROGRESS_PATTERNS = {
+    "speed": re.compile(r"Speed\.#\d+\s*:\s*([^\r\n]+)", re.I),
+    "progress": re.compile(r"Progress\s*:\s*([^\r\n]+)", re.I),
+    "eta": re.compile(r"Time\.Estimated\s*:\s*([^\r\n]+)", re.I),
+    "found": re.compile(r"Recovered\s*:\s*(\d+)\/", re.I),
+}
+
+
+def parse_hashcat_progress_line(line: str, stats: dict | None = None) -> dict:
+    stats = stats or {"speed": "0 H/s", "progress": "0/0 (0.00%)", "eta": "N/A", "found": 0}
+    for key, pattern in HASHCAT_PROGRESS_PATTERNS.items():
+        match = pattern.search(line)
+        if match:
+            stats[key] = int(match.group(1)) if key == "found" else match.group(1).strip()
+    return stats
+
+
+def _progress_panel(stats: dict, command: list[str]) -> Panel:
+    table = Table(show_header=False, box=None)
+    table.add_column("Metric", style="bright_cyan")
+    table.add_column("Value", style="bold white")
+    table.add_row("Speed", str(stats.get("speed", "0 H/s")))
+    table.add_row("Progress", str(stats.get("progress", "0%")))
+    table.add_row("ETA", str(stats.get("eta", "N/A")))
+    table.add_row("Recovered", str(stats.get("found", 0)))
+    table.add_row("Command", " ".join(command[:8]) + (" ..." if len(command) > 8 else ""))
+    return Panel(table, title="[bold bright_cyan]Hashcat Progress[/bold bright_cyan]", border_style="bright_cyan")
+
+
+def run_hashcat_live(command: list[str], hash_file: str, hash_type: int, wordlist: str | None = None) -> dict:
+    if not shutil.which("hashcat"):
+        raise RuntimeError("hashcat not found.")
+    stats = {"speed": "0 H/s", "progress": "0/0 (0.00%)", "eta": "N/A", "found": 0}
+    proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    with Live(_progress_panel(stats, command), refresh_per_second=2, console=console) as live:
+        for line in proc.stdout or []:
+            stats = parse_hashcat_progress_line(line, stats)
+            live.update(_progress_panel(stats, command))
+    proc.wait()
+    cracked = hashcat_show(hash_file, hash_type, wordlist)
+    stats["cracked"] = cracked
+    if cracked:
+        for item in cracked:
+            record_crack_history("hashcat", hash_file, item.get("password", ""), {"hash_type": hash_type})
+    return stats
+
+
+def hashcat_show(hash_file: str, hash_type: int, wordlist: str | None = None) -> list[dict]:
+    cmd = ["hashcat", "-m", str(hash_type), hash_file, "--show", "--force"]
+    if wordlist:
+        cmd.insert(-2, wordlist)
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except Exception:
+        return []
+    cracked = []
+    for line in result.stdout.splitlines():
+        if ":" in line:
+            left, password = line.rsplit(":", 1)
+            cracked.append({"hash": left, "password": password})
+    return cracked
+
+
+def crack_hashcat(
+    hash_input: str,
+    hash_type: int,
+    attack_mode: int = 0,
+    wordlist: str | None = None,
+    wordlist2: str | None = None,
+    mask: str | None = None,
+    rules: list[str] | None = None,
+    session_name: str | None = None,
+    optimized_kernel: bool = False,
+) -> dict:
+    hash_file = prepare_hash_input(hash_input)
+    session_name = session_name or f"netrecon_{int(time.time())}"
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
+    cmd = build_hashcat_command(
+        hash_file, hash_type, attack_mode, wordlist, wordlist2, mask,
+        rules, session_name, optimized_kernel,
+    )
+    save_crack_session(session_name, cmd, hash_file, hash_type)
+    return run_hashcat_live(cmd, hash_file, hash_type, wordlist)
+
+
+def prepare_hash_input(hash_input: str) -> str:
+    if os.path.isfile(hash_input):
+        return hash_input
+    SESSION_DIR.mkdir(parents=True, exist_ok=True)
+    path = SESSION_DIR / f"inline_hash_{int(time.time())}.txt"
+    path.write_text(hash_input.strip() + "\n")
+    return str(path)
+
+
+def resolve_rule_path(rule: str) -> str:
+    candidates = [Path(rule), RULE_DIR / rule, Path("/usr/share/hashcat/rules") / rule]
+    for candidate in candidates:
+        if candidate.exists():
+            return str(candidate)
+    return rule
+
+
+def ensure_rule_files() -> list[str]:
+    RULE_DIR.mkdir(parents=True, exist_ok=True)
+    rules = {
+        "best64.rule": [":", "l", "u", "c", "$1", "$!", "$?", "$.", "$0", "$2", "$3", "$4", "$5", "$6", "$7", "$8", "$9"],
+        "dive.rule": [":", "l", "u", "c", "r", "d", "$1", "$12", "$123", "$2024", "$2025", "^1", "^!", "sa@", "so0", "se3", "si1"],
+        "leetspeak.rule": ["sa@", "so0", "se3", "si1", "ss5", "st7", "sa@ so0", "se3 si1"],
+        "togglecase.rule": ["T0", "T1", "T2", "T3", "T0 T2", "T1 T3", "u", "l", "c"],
+        "netrecon_wifi.rule": [":", "$wifi", "$home", "$2024", "$2025", "$123", "$1234", "$!", "$@123", "$_wifi", "c $2024", "l $12345678"],
+    }
+    written = []
+    for name, lines in rules.items():
+        path = RULE_DIR / name
+        if not path.exists():
+            path.write_text("\n".join(lines) + "\n")
+        written.append(str(path))
+    return written
+
+
+def get_mask_preset(name: str) -> str:
+    return MASK_PRESETS.get(name, name)
 
 
 # ══════════════════════════════════════════════════════════════════════

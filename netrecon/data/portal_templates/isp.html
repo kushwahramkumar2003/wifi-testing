@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BroadbandPlus – Internet Service Portal</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #003366 0%, #0059b3 60%, #0073e6 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .wrapper {
+      background: #fff;
+      border-radius: 0;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 12px 48px rgba(0,0,0,.35);
+      overflow: hidden;
+    }
+    /* ISP-style top bar */
+    .topbar {
+      background: #003366;
+      color: #fff;
+      padding: 10px 24px;
+      font-size: 0.75em;
+      display: flex;
+      justify-content: space-between;
+    }
+    .logo-bar {
+      background: #0059b3;
+      padding: 20px 24px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: #fff;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 28px;
+    }
+    .logo-text { color: #fff; }
+    .logo-text h1 { font-size: 1.3em; font-weight: 700; }
+    .logo-text p  { font-size: 0.75em; opacity: .85; margin-top: 2px; }
+
+    .card { padding: 28px 28px 32px; }
+    h2 { font-size: 1.1em; color: #003366; margin-bottom: 4px; }
+    .subtitle { font-size: 0.83em; color: #666; margin-bottom: 20px; }
+
+    .badge {
+      background: #e8f4ff;
+      border: 1px solid #b3d4f5;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.8em;
+      color: #0059b3;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    label { display: block; font-size: 0.82em; color: #444; margin-bottom: 4px; font-weight: 600; }
+    input[type=text], input[type=email], input[type=password] {
+      width: 100%; padding: 11px 14px;
+      border: 1.5px solid #c9d8e8;
+      border-radius: 6px;
+      font-size: 0.95em;
+      margin-bottom: 14px;
+      transition: border-color .2s;
+      outline: none;
+      background: #f7faff;
+    }
+    input:focus { border-color: #0059b3; background: #fff; }
+
+    .submit-btn {
+      width: 100%;
+      padding: 13px;
+      background: #0059b3;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1em;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+      transition: background .2s;
+    }
+    .submit-btn:hover { background: #003f80; }
+
+    .links {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 14px;
+      font-size: 0.8em;
+    }
+    .links a { color: #0059b3; text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+
+    .footer {
+      background: #f0f4fa;
+      border-top: 1px solid #dde7f5;
+      padding: 14px 28px;
+      font-size: 0.75em;
+      color: #777;
+      display: flex;
+      justify-content: space-between;
+    }
+    .footer a { color: #0059b3; text-decoration: none; }
+  </style>
+</head>
+<body>
+<div class="wrapper">
+  <div class="topbar">
+    <span>📞 Customer Support: 1-800-555-0100</span>
+    <span>Account Portal</span>
+  </div>
+  <div class="logo-bar">
+    <div class="logo-icon">🌐</div>
+    <div class="logo-text">
+      <h1>BroadbandPlus</h1>
+      <p>Your Trusted Internet Service Provider</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Account Verification Required</h2>
+    <p class="subtitle">Please sign in to verify your account and restore internet access.</p>
+
+    <div class="badge">
+      ℹ️ Your account requires periodic verification for security. This is a routine check.
+    </div>
+
+    <form method="POST" action="/" autocomplete="off">
+      <label for="username">Username / Email</label>
+      <input id="username" type="email" name="username" placeholder="you@example.com" required>
+
+      <label for="password">Account Password</label>
+      <input id="password" type="password" name="password" placeholder="••••••••" required>
+
+      <button class="submit-btn" type="submit">Verify &amp; Restore Access →</button>
+    </form>
+
+    <div class="links">
+      <a href="#">Forgot password?</a>
+      <a href="#">Create account</a>
+    </div>
+  </div>
+  <div class="footer">
+    <span>© 2025 BroadbandPlus Inc.</span>
+    <span><a href="#">Privacy</a> · <a href="#">Terms</a></span>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "wifi_audit",
+  "description": "Full WiFi security assessment — scan, capture handshake, crack, report.",
+  "steps": [
+    {"module": "wifi",   "command": "scan",       "args": {"interface": null, "band": "all", "duration": 30}},
+    {"module": "wifi",   "command": "monitor",    "args": {"interface": null}},
+    {"module": "recon",  "command": "hosts",      "args": {"interface": null}},
+    {"module": "wifi",   "command": "capture",    "args": {"interface": null, "bssid": null, "channel": null, "output": "output/handshake.cap", "deauth": true}},
+    {"module": "crack",  "command": "wpa",        "args": {"capture": "output/handshake.cap", "wordlist": "wordlists/rockyou.txt"}},
+    {"module": "report", "command": "generate",   "args": {"format": "html", "auto_open": true}}
+  ],
+  "requires_root": true,
+  "system_deps": ["aircrack-ng", "airodump-ng", "aireplay-ng", "hashcat"]
+}

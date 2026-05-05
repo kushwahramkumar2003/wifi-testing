@@ -83,6 +83,21 @@ FILTER_PRESETS = {
     "icmp":        "icmp",
 }
 
+# Merge user-saved custom filters (from `netrecon sniff save-filter`)
+def _load_user_filters() -> dict:
+    try:
+        import json
+        from pathlib import Path
+        cfg = Path.home() / ".netrecon" / "custom_filters.json"
+        if cfg.exists():
+            return json.loads(cfg.read_text())
+    except Exception:
+        pass
+    return {}
+
+FILTER_PRESETS = {**FILTER_PRESETS, **_load_user_filters()}
+
+
 
 class PacketSniffer:
     """Non-blocking, protocol-aware packet capture engine.

@@ -30,34 +30,34 @@ Layer 2–7 spoofing attacks that manipulate how hosts resolve names and address
 
 ### ARP Spoofer — Extended (`netrecon/modules/arp_spoofer.py`)
 > (Core implementation in `04_mitm_attacks.md` — this covers advanced extensions)
-- [ ] **Subnet-wide poisoning**: `--target all` enumerates subnet and poisons all hosts
-- [ ] **Bidirectional poisoning**: Poison both victim→gateway AND gateway→victim
-- [ ] **Gratuitous ARP**: Send unsolicited ARP replies (more effective on some systems)
-- [ ] **ARP Storm Detection**: Auto-throttle if ARP rate too high (avoid IDS triggers)
-- [ ] **ARP Watch**: Monitor ARP cache for changes (detect counter-ARP-spoofing)
+- [x] **Subnet-wide poisoning**: `--target all` enumerates subnet and poisons all hosts
+- [x] **Bidirectional poisoning**: Poison both victim→gateway AND gateway→victim
+- [x] **Gratuitous ARP**: Send unsolicited ARP replies (more effective on some systems)
+- [x] **ARP Storm Detection**: Auto-throttle if ARP rate too high (avoid IDS triggers)
+- [x] **ARP Watch**: Monitor ARP cache for changes (detect counter-ARP-spoofing)
 
 ### DNS Spoofer (`netrecon/modules/dns_spoofer.py`)
-- [ ] Class `DNSSpoofer` with:
-  - [ ] `__init__(interface, spoof_map: dict, upstream_dns="8.8.8.8")`
-  - [ ] `start()` — sniff DNS queries and inject spoofed responses
-  - [ ] `stop()` — clean up
-  - [ ] `add_rule(domain: str, redirect_ip: str)` — add spoof entry
-  - [ ] `remove_rule(domain: str)` — remove entry
-- [ ] Use Scapy + `DNSRR` layer to craft DNS responses
-- [ ] Match by exact domain or wildcard (`*.example.com`)
-- [ ] For non-matching queries: forward to real DNS and relay response (transparent)
-- [ ] **MX/NS spoofing**: Also spoof MX records for email interception setup
+- [x] Class `DNSSpoofer` with:
+  - [x] `__init__(interface, spoof_map: dict, upstream_dns="8.8.8.8")`
+  - [x] `start()` — sniff DNS queries and inject spoofed responses
+  - [x] `stop()` — clean up
+  - [x] `add_rule(domain: str, redirect_ip: str)` — add spoof entry
+  - [x] `remove_rule(domain: str)` — remove entry
+- [x] Use Scapy + `DNSRR` layer to craft DNS responses
+- [x] Match by exact domain or wildcard (`*.example.com`)
+- [x] For non-matching queries: forward to real DNS and relay response (transparent)
+- [x] **MX/NS spoofing**: Also spoof MX records for email interception setup
 
 ### DNS Spoof Presets
-- [ ] `--preset phishing`: Redirect common login sites to local credential portal
+- [x] `--preset phishing`: Redirect common login sites to local credential portal
   ```
   facebook.com   → 192.168.1.100 (captive portal)
   google.com     → 192.168.1.100
   instagram.com  → 192.168.1.100
   ```
-- [ ] `--preset sinkhole`: Route known malware C2 domains to 127.0.0.1 (defensive)
-- [ ] `--preset redirect-all`: Forward all DNS to attacker's portal
-- [ ] Custom rules from YAML/JSON file: `--rules-file dns_rules.json`
+- [x] `--preset sinkhole`: Route known malware C2 domains to 127.0.0.1 (defensive)
+- [x] `--preset redirect-all`: Forward all DNS to attacker's portal
+- [x] Custom rules from YAML/JSON file: `--rules-file dns_rules.json`
 
 ### DNS Rules Config Format
 ```json
@@ -73,15 +73,15 @@ Layer 2–7 spoofing attacks that manipulate how hosts resolve names and address
 ```
 
 ### DHCP Spoofer (`netrecon/modules/dhcp_starver.py`)
-- [ ] Class `DHCPStarver`:
-  - [ ] `start_starvation()` — flood DHCP server with DISCOVER packets (random MACs)
-  - [ ] Exhaust DHCP pool → legitimate clients can't get IPs (DoS)
-- [ ] Class `DHCPRoguServer`:
-  - [ ] Start rogue DHCP server after pool is exhausted
-  - [ ] Assign IPs with attacker as gateway → MITM all new connections
-  - [ ] Options: set DNS to attacker, set shorter lease time
-- [ ] Configurable: `--server-ip`, `--lease-range`, `--gateway`, `--dns`
-- [ ] Use `dnsmasq` subprocess or pure Scapy DHCP implementation
+- [x] Class `DHCPStarver`:
+  - [x] `start_starvation()` — flood DHCP server with DISCOVER packets (random MACs)
+  - [x] Exhaust DHCP pool → legitimate clients can't get IPs (DoS)
+- [x] Class `DHCPRoguServer`:
+  - [x] Start rogue DHCP server after pool is exhausted
+  - [x] Assign IPs with attacker as gateway → MITM all new connections
+  - [x] Options: set DNS to attacker, set shorter lease time
+- [x] Configurable: `--server-ip`, `--lease-range`, `--gateway`, `--dns`
+- [x] Use `dnsmasq` subprocess or pure Scapy DHCP implementation
 
 ### DHCP Starvation via Scapy
 
@@ -103,36 +103,36 @@ def dhcp_starve(interface, count=1000):
 ```
 
 ### mDNS/NBNS Poisoner (`netrecon/modules/mdns_poisoner.py`)
-- [ ] Sniff mDNS queries (UDP port 5353, multicast `224.0.0.251`)
-- [ ] Respond with crafted mDNS answer pointing to attacker IP
-- [ ] Sniff NBNS queries (UDP port 137) — Windows name resolution
-- [ ] Respond to NBNS queries for non-existent hosts (Responder-style)
-- [ ] Log all resolved names: `output/sessions/<id>/discovered_names.txt`
-- [ ] Implement `netrecon spoof mdns --respond-all` (full Responder mode)
+- [x] Sniff mDNS queries (UDP port 5353, multicast `224.0.0.251`)
+- [x] Respond with crafted mDNS answer pointing to attacker IP
+- [x] Sniff NBNS queries (UDP port 137) — Windows name resolution
+- [x] Respond to NBNS queries for non-existent hosts (Responder-style)
+- [x] Log all resolved names: `output/sessions/<id>/discovered_names.txt`
+- [x] Implement `netrecon spoof mdns --respond-all` (full Responder mode)
 
 ### IPv6 NDP Spoofer (`netrecon/modules/ndp_spoofer.py`)
-- [ ] IPv6 Neighbor Discovery Protocol poisoning
-- [ ] Craft ICMPv6 Neighbor Advertisement with attacker MAC
-- [ ] Target: victim → gateway in IPv6 networks
-- [ ] Enables MITM on dual-stack (IPv4+IPv6) networks where IPv6 is overlooked
+- [x] IPv6 Neighbor Discovery Protocol poisoning
+- [x] Craft ICMPv6 Neighbor Advertisement with attacker MAC
+- [x] Target: victim → gateway in IPv6 networks
+- [x] Enables MITM on dual-stack (IPv4+IPv6) networks where IPv6 is overlooked
 
 ### LLMNR Poisoner
-- [ ] Sniff LLMNR queries (UDP port 5355) — Windows fallback resolution
-- [ ] Respond to all LLMNR name queries with attacker IP
-- [ ] Capture NTLMv2 hashes from Windows auth attempts (Responder-style)
-- [ ] Feed captured hashes to `netrecon crack hash --type ntlmv2`
+- [x] Sniff LLMNR queries (UDP port 5355) — Windows fallback resolution
+- [x] Respond to all LLMNR name queries with attacker IP
+- [x] Capture NTLMv2 hashes from Windows auth attempts (Responder-style)
+- [x] Feed captured hashes to `netrecon crack hash --type ntlmv2`
 
 ### CLI Commands (`netrecon/commands/spoof.py`)
-- [ ] `netrecon spoof arp -t 192.168.1.5 -g 192.168.1.1 -i eth0`
-- [ ] `netrecon spoof arp --all -g 192.168.1.1 -i eth0` — poison whole subnet
-- [ ] `netrecon spoof dns -t 192.168.1.5 --domain facebook.com --ip 192.168.1.100`
-- [ ] `netrecon spoof dns --preset phishing -t 192.168.1.5`
-- [ ] `netrecon spoof dns --rules-file dns_rules.json`
-- [ ] `netrecon spoof dhcp --starve -i eth0` — DHCP starvation
-- [ ] `netrecon spoof dhcp --rogue -i eth0 --gateway 192.168.50.1` — rogue DHCP
-- [ ] `netrecon spoof mdns -i eth0 --respond-all` — mDNS/NBNS poison
-- [ ] `netrecon spoof ndp -t fe80::1 -g fe80::2 -i eth0` — IPv6 poison
-- [ ] `netrecon spoof llmnr -i eth0` — LLMNR poison + hash capture
+- [x] `netrecon spoof arp -t 192.168.1.5 -g 192.168.1.1 -i eth0`
+- [x] `netrecon spoof arp --all -g 192.168.1.1 -i eth0` — poison whole subnet
+- [x] `netrecon spoof dns -t 192.168.1.5 --domain facebook.com --ip 192.168.1.100`
+- [x] `netrecon spoof dns --preset phishing -t 192.168.1.5`
+- [x] `netrecon spoof dns --rules-file dns_rules.json`
+- [x] `netrecon spoof dhcp --starve -i eth0` — DHCP starvation
+- [x] `netrecon spoof dhcp --rogue -i eth0 --gateway 192.168.50.1` — rogue DHCP
+- [x] `netrecon spoof mdns -i eth0 --respond-all` — mDNS/NBNS poison
+- [x] `netrecon spoof ndp -t fe80::1 -g fe80::2 -i eth0` — IPv6 poison
+- [x] `netrecon spoof llmnr -i eth0` — LLMNR poison + hash capture
 
 ---
 
@@ -176,11 +176,11 @@ class DNSSpoofer:
 ---
 
 ## 🧪 Tests
-- [ ] Test DNS spoof packet crafting (correct DNSRR fields)
-- [ ] Test wildcard domain matching (`*.google.com`)
-- [ ] Test DHCP starvation packet crafting (random MAC in each)
-- [ ] Test mDNS detection from synthetic multicast packets
-- [ ] Test NTLMv2 hash extraction format
+- [x] Test DNS spoof packet crafting (correct DNSRR fields)
+- [x] Test wildcard domain matching (`*.google.com`)
+- [x] Test DHCP starvation packet crafting (random MAC in each)
+- [x] Test mDNS detection from synthetic multicast packets
+- [x] Test NTLMv2 hash extraction format
 
 ---
 

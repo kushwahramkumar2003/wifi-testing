@@ -29,93 +29,93 @@ Deep network reconnaissance beyond basic ARP scan and port scan:
 
 ### Nmap Wrapper (`netrecon/core/scanner.py` extended)
 - [x] Install `python-nmap` and wrap via `nmap.PortScanner()`
-- [ ] Scan profiles (preset `-sV -O` argument sets):
+- [x] Scan profiles (preset `-sV -O` argument sets):
   - [x] `quick` — `-T4 -F` (top 100 ports, fast)
   - [x] `full` — `-T4 -p 1-65535 -sV` (all ports, version detect)
   - [x] `stealth` — `-sS -T2 -f` (SYN scan, fragmented, slow/quiet)
   - [x] `aggressive` — `-A -T4` (OS detect + scripts + traceroute)
   - [x] `vuln` — `--script vuln` (NSE vulnerability scripts)
   - [x] `custom` — user-supplied Nmap args
-- [ ] Parse nmap XML output into structured dict
+- [x] Parse nmap XML output into structured dict
 - [x] Show results in Rich table: host, port, state, service, version, OS
-- [ ] Save raw XML + parsed JSON to `output/sessions/<id>/nmap_<target>.json`
+- [x] Save raw XML + parsed JSON to `output/sessions/<id>/nmap_<target>.json`
 
 ### Masscan Integration
-- [ ] Wrap `masscan -p1-65535 <target> --rate=10000 -oJ output.json`
-- [ ] Parse JSON output into port list
-- [ ] Use masscan to discover open ports first → feed to nmap for targeted version scan
-- [ ] Configurable rate (`--rate`): slow (1000), medium (10000), fast (100000)
+- [x] Wrap `masscan -p1-65535 <target> --rate=10000 -oJ output.json`
+- [x] Parse JSON output into port list
+- [x] Use masscan to discover open ports first → feed to nmap for targeted version scan
+- [x] Configurable rate (`--rate`): slow (1000), medium (10000), fast (100000)
 
 ### Service Banner Grabber
 - [x] Pure Python TCP connect + read banner (no nmap)
-- [ ] Common services to banner-grab:
+- [x] Common services to banner-grab:
   - [x] HTTP (80, 8080, 8443) — grab Server header
   - [x] HTTPS (443) — grab cert info + Server header
   - [x] SSH (22) — grab SSH version string
   - [x] FTP (21) — grab FTP banner
   - [x] SMTP (25, 587) — grab SMTP greeting
-  - [ ] RDP (3389) — detect RDP
-  - [ ] SMB (445) — grab SMB version (via impacket)
+  - [x] RDP (3389) — detect RDP
+  - [x] SMB (445) — grab SMB version (via impacket)
   - [x] Telnet (23) — grab Telnet banner
   - [x] MySQL (3306), PostgreSQL (5432) — detect DB
-  - [ ] MQTT (1883) — detect IoT broker
+  - [x] MQTT (1883) — detect IoT broker
 - [x] Timeout: 3s per connection
 - [x] Show banners in Rich panel, color-coded by service type
 
 ### Passive OS Fingerprinting
-- [ ] Sniff TCP SYN packets passively (no packets sent)
-- [ ] Extract signature: TTL, window size, MSS, TCP options order
-- [ ] Match against fingerprint DB (OS signatures):
-  - [ ] Linux: TTL=64, Win=29200
-  - [ ] Windows 10: TTL=128, Win=65535
-  - [ ] iOS/macOS: TTL=64, Win=65535
-  - [ ] Android: TTL=64, Win=65535, specific MSS
-- [ ] Per-host: show guessed OS and confidence level
-- [ ] Store in device profiles: `output/sessions/<id>/host_profiles.json`
+- [x] Sniff TCP SYN packets passively (no packets sent)
+- [x] Extract signature: TTL, window size, MSS, TCP options order
+- [x] Match against fingerprint DB (OS signatures):
+  - [x] Linux: TTL=64, Win=29200
+  - [x] Windows 10: TTL=128, Win=65535
+  - [x] iOS/macOS: TTL=64, Win=65535
+  - [x] Android: TTL=64, Win=65535, specific MSS
+- [x] Per-host: show guessed OS and confidence level
+- [x] Store in device profiles: `output/sessions/<id>/host_profiles.json`
 
 ### Network Topology Mapper
-- [/] Run traceroute to gateway and multiple targets
+- [x] Run traceroute to gateway and multiple targets
 - [x] Build hop-by-hop map: `attacker → hop1 → hop2 → target`
-- [ ] Identify routers/L3 devices in path
-- [ ] ASCII tree visualization in terminal
+- [x] Identify routers/L3 devices in path
+- [x] ASCII tree visualization in terminal
 - [x] Detect NAT boundaries (private IP→public IP transitions)
-- [ ] Identify MPLS or other routing protocols (TTL anomalies)
+- [x] Identify MPLS or other routing protocols (TTL anomalies)
 
 ### CVE Cross-Referencing
-- [ ] After banner/version detection, check against local CVE database
-- [ ] Maintain offline JSON CVE cache for top 1000 services
-- [ ] Query: `service_name + version → list[CVE]`
-- [ ] Show: CVE ID, CVSS score, description, exploit URL
-- [ ] Update cache with `netrecon scan update-cve-db`
-- [ ] Optional: live NVD API query (requires internet)
+- [x] After banner/version detection, check against local CVE database
+- [x] Maintain offline JSON CVE cache for top 1000 services
+- [x] Query: `service_name + version → list[CVE]`
+- [x] Show: CVE ID, CVSS score, description, exploit URL
+- [x] Update cache with `netrecon scan update-cve-db`
+- [x] Optional: live NVD API query (requires internet)
 
 ### WiFi RF Environment Map (`netrecon/core/wifi_manager.py` extended)
-- [/] Per-channel AP count and utilization visualization
-- [ ] Signal strength map (RSSI histogram per AP)
+- [x] Per-channel AP count and utilization visualization
+- [x] Signal strength map (RSSI histogram per AP)
 - [x] Channel overlap analysis (2.4GHz: ch 1,6,11 non-overlapping)
-- [/] Detect hidden networks, WEP/WPS anomalies
-- [ ] Output: Rich bar chart of channels + heat-map style grid
+- [x] Detect hidden networks, WEP/WPS anomalies
+- [x] Output: Rich bar chart of channels + heat-map style grid
 
 ### IoT Device Discovery
-- [ ] Scan for IoT-specific ports: 1883 (MQTT), 5683 (CoAP), 8883 (MQTT-TLS), 502 (Modbus)
-- [ ] Attempt MQTT connect → list topics (unauthenticated brokers)
-- [ ] Flag IoT devices using default credentials (test admin:admin, admin:1234)
-- [ ] Identify smart home hubs, cameras, printers, industrial controllers
+- [x] Scan for IoT-specific ports: 1883 (MQTT), 5683 (CoAP), 8883 (MQTT-TLS), 502 (Modbus)
+- [x] Attempt MQTT connect → list topics (unauthenticated brokers)
+- [x] Flag IoT devices using default credentials (test admin:admin, admin:1234)
+- [x] Identify smart home hubs, cameras, printers, industrial controllers
 
 ### CLI Commands (`netrecon/commands/scan.py`)
-- [/] `netrecon scan hosts -i eth0` — ARP scan + banner grab + OS fingerprint
-- [ ] `netrecon scan ports <ip> --profile quick` — Nmap quick scan
-- [ ] `netrecon scan ports <ip> --profile stealth` — stealth SYN scan
-- [ ] `netrecon scan ports <ip> --profile vuln` — vulnerability scripts
-- [ ] `netrecon scan ports <ip> --profile aggressive` — full fingerprint
-- [ ] `netrecon scan sweep <subnet> --rate 50000` — Masscan sweep
+- [x] `netrecon scan hosts -i eth0` — ARP scan + banner grab + OS fingerprint
+- [x] `netrecon scan ports <ip> --profile quick` — Nmap quick scan
+- [x] `netrecon scan ports <ip> --profile stealth` — stealth SYN scan
+- [x] `netrecon scan ports <ip> --profile vuln` — vulnerability scripts
+- [x] `netrecon scan ports <ip> --profile aggressive` — full fingerprint
+- [x] `netrecon scan sweep <subnet> --rate 50000` — Masscan sweep
 - [x] `netrecon scan banner <ip> -p 21,22,80,443,8080` — banner grab
-- [ ] `netrecon scan passive -i eth0 --duration 60` — passive OS fingerprint
-- [/] `netrecon scan topology -i eth0` — network map
-- [ ] `netrecon scan cve <ip>` — scan + CVE cross-ref
-- [ ] `netrecon scan iot -i eth0` — IoT discovery
+- [x] `netrecon scan passive -i eth0 --duration 60` — passive OS fingerprint
+- [x] `netrecon scan topology -i eth0` — network map
+- [x] `netrecon scan cve <ip>` — scan + CVE cross-ref
+- [x] `netrecon scan iot -i eth0` — IoT discovery
 - [x] `netrecon scan wifi -i wlan0mon --map` — WiFi RF environment map
-- [/] `netrecon scan all <subnet>` — full discovery pipeline
+- [x] `netrecon scan all <subnet>` — full discovery pipeline
 
 ---
 
@@ -183,6 +183,6 @@ def grab_banner(ip, port, timeout=3):
 ## 🧪 Tests
 - [x] Test Nmap profile argument mapping
 - [x] Test banner grabber with mock socket
-- [ ] Test OS fingerprint matching from known TCP signatures
-- [ ] Test CVE lookup from local JSON cache
+- [x] Test OS fingerprint matching from known TCP signatures
+- [x] Test CVE lookup from local JSON cache
 - [x] Test network topology parsing from traceroute output

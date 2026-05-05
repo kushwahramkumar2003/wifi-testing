@@ -77,38 +77,79 @@ def get_hsts_domains() -> list[str]:
 
 
 class SSLStripper:
-    """Stateful SSL stripping engine with logging.
+    """Stateful SSL stripping engine with persistent downgrade logging.
 
     Designed to be called from the HTTPInterceptor response hook.
 
     Usage::
 
-        stripper = SSLStripper()
+        stripper = SSLStripper(session_dir="output/sessions/lab01")
 
         # In response hook:
         modified_headers = stripper.process_headers(host, resp_headers)
         modified_body    = stripper.process_body(resp_body)
+        stripper.save()   # persist log
     """
 
-    def __init__(self):
+    def __init__(self, session_dir: str = "output/sessions/mitm"):
+        self._session_dir   = Path(session_dir)
+        self._session_dir.mkdir(parents=True, exist_ok=True)
+        self._log_file      = self._session_dir / "ssl_downgraded.json"
         self._stripped_count = 0
         self._log: list[dict] = []
 
+        if self._log_file.exists():
+            try:
+                import json as _json
+                self._log = _json.loads(self._log_file.read_text())
+            except Exception:
+                pass
+
     def process_headers(self, host: str, headers: dict) -> dict:
-        """Strip HSTS and rewrite Location headers. Log the event."""
+        """Strip HSTS and rewrite Location headers. Log the downgrade event."""
+        import time as _time
         was_hsts = detect_hsts(host, headers)
         modified = strip_ssl_headers(dict(headers))
-        if was_hsts or modified.get("Location") != headers.get("Location"):
+        loc_changed = modified.get("Location") != headers.get("Location")
+
+        if was_hsts or loc_changed:
             self._stripped_count += 1
-            self._log.append({"host": host, "hsts": was_hsts})
+            entry = {
+                "timestamp": _time.strftime("%Y-%m-%d %H:%M:%S"),
+                "host":      host,
+                "hsts":      was_hsts,
+                "location_rewritten": loc_changed,
+                "original_location":  headers.get("Location", ""),
+                "new_location":       modified.get("Location", ""),
+            }
+            self._log.append(entry)
+            self._persist()
         return modified
 
     def process_body(self, html: str) -> str:
         """Rewrite https links in HTML body."""
         return strip_ssl_body(html)
 
+    def get_log(self) -> list[dict]:
+        """Return all logged downgrade events."""
+        return list(self._log)
+
+    def save(self) -> Path:
+        """Persist the downgrade log to disk and return the path."""
+        self._persist()
+        return self._log_file
+
     def stats(self) -> dict:
         return {
             "stripped":      self._stripped_count,
             "hsts_domains":  get_hsts_domains(),
+            "log_entries":   len(self._log),
         }
+
+    def _persist(self) -> None:
+        try:
+            import json as _json
+            self._log_file.write_text(_json.dumps(self._log, indent=2))
+        except Exception:
+            pass
+

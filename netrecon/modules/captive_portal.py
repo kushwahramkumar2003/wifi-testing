@@ -18,8 +18,31 @@ TEMPLATES = {
     "default": "default.html",
     "hotel":   "hotel.html",
     "coffee":  "coffee.html",
-    "custom":  None,
+    "isp":     "isp.html",
+    "custom":  None,   # user supplies path via custom_html_path
 }
+
+# File for dnsmasq static host assignments (dhcp-host directives)
+_STATIC_HOSTS_FILE = Path("/tmp/netrecon_static_hosts.conf")
+
+
+def generate_static_dhcp_conf(static_map: dict[str, str]) -> str:
+    """Generate dnsmasq dhcp-host directives for static MAC→IP assignment.
+
+    Args:
+        static_map: ``{"AA:BB:CC:DD:EE:FF": "192.168.100.50", ...}``
+
+    Returns:
+        Path to the written config file.
+
+    Example::
+
+        conf = generate_static_dhcp_conf({"AA:BB:CC:DD:EE:FF": "192.168.100.50"})
+        # Reload dnsmasq: subprocess.run(["pkill", "-HUP", "dnsmasq"])
+    """
+    lines = [f"dhcp-host={mac},{ip}" for mac, ip in static_map.items()]
+    _STATIC_HOSTS_FILE.write_text("\n".join(lines) + "\n")
+    return str(_STATIC_HOSTS_FILE)
 
 
 class CaptivePortal:
@@ -39,17 +62,31 @@ class CaptivePortal:
 
     def __init__(
         self,
-        template:    str = "default",
-        session_dir: str = "output/sessions/evil_twin",
-        port:        int = 80,
-        redirect_url: str = "https://www.google.com",
-        on_cred:     Optional[callable] = None,
+        template:         str = "default",
+        session_dir:      str = "output/sessions/evil_twin",
+        port:             int = 80,
+        redirect_url:     str = "https://www.google.com",
+        on_cred:          Optional[callable] = None,
+        custom_html_path: Optional[str] = None,
     ):
-        self.template     = template
-        self.session_dir  = Path(session_dir)
-        self.port         = port
-        self.redirect_url = redirect_url
-        self.on_cred      = on_cred
+        """
+        Args:
+            template:         Built-in template name: default, hotel, coffee, isp, custom.
+            session_dir:      Directory to save ``portal_creds.json``.
+            port:             HTTP port to listen on (default 80).
+            redirect_url:     URL to redirect after credential submission.
+            on_cred:          Callback fired with the credential dict on each submission.
+            custom_html_path: Path to a custom HTML file (used when template='custom').
+        """
+        self.template         = template
+        self.custom_html_path = Path(custom_html_path) if custom_html_path else None
+        self.session_dir      = Path(session_dir)
+        self.port             = port
+        self.redirect_url     = redirect_url
+        self.on_cred          = on_cred
+
+        # Static IP assignment map: {mac → ip}
+        self._static_map: dict[str, str] = {}
 
         self.session_dir.mkdir(parents=True, exist_ok=True)
         self._cred_file   = self.session_dir / "portal_creds.json"
@@ -82,6 +119,39 @@ class CaptivePortal:
 
     def is_running(self) -> bool:
         return bool(self._thread and self._thread.is_alive())
+
+    # ── Static IP assignment ──────────────────────────────────────────────────
+
+    def assign_static_ip(self, mac: str, ip: str) -> str:
+        """Reserve a static IP for a client MAC address.
+
+        Updates the dnsmasq static hosts file and signals dnsmasq to reload.
+        The next DHCP request from that device will receive the reserved IP.
+
+        Args:
+            mac: Client MAC address (e.g. ``"AA:BB:CC:DD:EE:FF"``).
+            ip:  IP to assign (must be in ``192.168.100.x`` range).
+
+        Returns:
+            Path to the updated static hosts config file.
+
+        Example::
+
+            portal.assign_static_ip("AA:BB:CC:DD:EE:FF", "192.168.100.50")
+        """
+        import subprocess
+        self._static_map[mac.upper()] = ip
+        conf = generate_static_dhcp_conf(self._static_map)
+        # Signal dnsmasq to reload DHCP leases without restart
+        try:
+            subprocess.run(["pkill", "-HUP", "dnsmasq"], capture_output=True)
+        except Exception:
+            pass
+        return conf
+
+    def get_static_map(self) -> dict[str, str]:
+        """Return the current MAC→IP static assignment map."""
+        return dict(self._static_map)
 
     # ── Credential access ─────────────────────────────────────────────────────
 
@@ -140,9 +210,13 @@ class CaptivePortal:
         app.run(host="0.0.0.0", port=self.port, debug=False, use_reloader=False)
 
     def _load_template(self) -> str:
+        # Custom user-supplied HTML file
+        if self.custom_html_path and self.custom_html_path.exists():
+            return self.custom_html_path.read_text()
+
         filename = TEMPLATES.get(self.template, "default.html") or "default.html"
         path = PORTAL_DIR / filename
-        if path.exists():
+        if path and path.exists():
             return path.read_text()
         return _FALLBACK_TEMPLATE
 

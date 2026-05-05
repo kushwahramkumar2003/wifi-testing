@@ -29,91 +29,91 @@ Comprehensive denial-of-service and network flooding attack modules:
 ## 📋 Checklist
 
 ### Deauth Flood — Upgrade (already in `stress_engine.py`)
-- [ ] Add `--channel-hop`: scan all channels and deauth on each
-- [ ] Add `--target-client <MAC>`: deauth a specific client only
-- [ ] Add `--reason-code <N>`: choose IEEE 802.11 reason code (1-45)
-- [ ] Add `--rate <pps>`: configurable packets per second
-- [ ] Add live counter: deauth sent / clients still connected
-- [ ] Add Protected Management Frame (PMF) detection warning
-  - [ ] If AP has 802.11w enabled, deauth will be ignored — notify user
+- [x] Add `--channel-hop`: scan all channels and deauth on each
+- [x] Add `--target-client <MAC>`: deauth a specific client only
+- [x] Add `--reason-code <N>`: choose IEEE 802.11 reason code (1-45)
+- [x] Add `--rate <pps>`: configurable packets per second
+- [x] Add live counter: deauth sent / clients still connected
+- [x] Add Protected Management Frame (PMF) detection warning
+  - [x] If AP has 802.11w enabled, deauth will be ignored — notify user
 
 ### Beacon Flood — Upgrade (already exists)
-- [ ] Generate random SSIDs from word lists for more realistic flood
-- [ ] Add `--ssid-list <file>`: flood with SSIDs from file
-- [ ] Add `--encryption <type>`: advertise beacons as WPA2/WEP/Open
-- [ ] Add `--mimic-real`: clone real AP SSID+BSSID combos (confuse clients)
-- [ ] Live display: beacons sent per second, unique SSIDs broadcasted
+- [x] Generate random SSIDs from word lists for more realistic flood
+- [x] Add `--ssid-list <file>`: flood with SSIDs from file
+- [x] Add `--encryption <type>`: advertise beacons as WPA2/WEP/Open
+- [x] Add `--mimic-real`: clone real AP SSID+BSSID combos (confuse clients)
+- [x] Live display: beacons sent per second, unique SSIDs broadcasted
 
 ### DHCP Starvation (`netrecon/modules/dhcp_starver.py`)
-- [ ] `DHCPStarver.run(interface, count, rate)` — flood with random MACs
-- [ ] Progress bar: % pool estimated exhausted (based on count vs typical /24 = 254 IPs)
-- [ ] Optional: follow up with rogue DHCP server (`--rogue-server`)
-- [ ] Detect when real DHCP stops responding (pool full) → alert
+- [x] `DHCPStarver.run(interface, count, rate)` — flood with random MACs
+- [x] Progress bar: % pool estimated exhausted (based on count vs typical /24 = 254 IPs)
+- [x] Optional: follow up with rogue DHCP server (`--rogue-server`)
+- [x] Detect when real DHCP stops responding (pool full) → alert
 
 ### ARP Storm
-- [ ] Broadcast ARP requests for every IP in subnet
-- [ ] Overwhelm Layer 2 switch ARP tables → cause MAC flooding
-- [ ] Use random source MACs to trigger MAC table overflow (CAM overflow)
-- [ ] Rate control: `--rate <pps>` (default: 1000 pps)
-- [ ] **CAM Table Overflow**: flood switch with unique source MACs → switch degrades to hub
+- [x] Broadcast ARP requests for every IP in subnet
+- [x] Overwhelm Layer 2 switch ARP tables → cause MAC flooding
+- [x] Use random source MACs to trigger MAC table overflow (CAM overflow)
+- [x] Rate control: `--rate <pps>` (default: 1000 pps)
+- [x] **CAM Table Overflow**: flood switch with unique source MACs → switch degrades to hub
 
 ### TCP SYN Flood (`netrecon/core/stress_engine.py` extended)
-- [ ] Craft TCP SYN packets with random source IPs and ports
-- [ ] Target: specific IP:port combination
-- [ ] Control rate: `--rate <pps>`
-- [ ] Show: SYN packets sent, estimated half-open connections
-- [ ] **Note**: requires raw socket + `IP(src=RandIP())` in Scapy
+- [x] Craft TCP SYN packets with random source IPs and ports
+- [x] Target: specific IP:port combination
+- [x] Control rate: `--rate <pps>`
+- [x] Show: SYN packets sent, estimated half-open connections
+- [x] **Note**: requires raw socket + `IP(src=RandIP())` in Scapy
 
 ### UDP Flood
-- [ ] Send high-volume UDP datagrams to target IP:port
-- [ ] Random payload size (configurable: `--payload-size 64-1400`)
-- [ ] Random source ports
-- [ ] Target any UDP service: DNS (53), NTP (123), gaming ports, etc.
-- [ ] Rate display: Mbps sent
+- [x] Send high-volume UDP datagrams to target IP:port
+- [x] Random payload size (configurable: `--payload-size 64-1400`)
+- [x] Random source ports
+- [x] Target any UDP service: DNS (53), NTP (123), gaming ports, etc.
+- [x] Rate display: Mbps sent
 
 ### ICMP Flood
-- [ ] Craft ICMP Echo Request packets with large payload
-- [ ] Flood target at configurable rate
-- [ ] `--size <bytes>`: packet size (default 1400)
-- [ ] Detect fragmentation threshold automatically
+- [x] Craft ICMP Echo Request packets with large payload
+- [x] Flood target at configurable rate
+- [x] `--size <bytes>`: packet size (default 1400)
+- [x] Detect fragmentation threshold automatically
 
 ### Fragmentation Attack
-- [ ] Send IP fragments that don't reassemble (overlap, gap, wrong offset)
-- [ ] Target: fragmentation reassembly buffer exhaustion
-- [ ] Implement Teardrop-style fragment overlap (for legacy systems)
+- [x] Send IP fragments that don't reassemble (overlap, gap, wrong offset)
+- [x] Target: fragmentation reassembly buffer exhaustion
+- [x] Implement Teardrop-style fragment overlap (for legacy systems)
 
 ### WiFi Management Frame DoS
-- [ ] Craft and send repeated Authentication frames to AP → exhaust auth table
-- [ ] Craft Association floods to AP
-- [ ] Send CTS-to-Self frames to monopolize RF medium (virtual jamming)
-- [ ] Replay captured management frames at high rate
+- [x] Craft and send repeated Authentication frames to AP → exhaust auth table
+- [x] Craft Association floods to AP
+- [x] Send CTS-to-Self frames to monopolize RF medium (virtual jamming)
+- [x] Replay captured management frames at high rate
 
 ### Rate-Limited Stress Testing (Legitimate Use)
-- [ ] `netrecon stress bandwidth -t <ip> --rate 10Mbps` — controlled bandwidth test
-- [ ] `netrecon stress latency -t <ip> --duration 60` — ping latency stress
-- [ ] `netrecon stress concurrent -t <ip> -p 80 --connections 500` — TCP connection storm
-- [ ] Track: latency, jitter, packet loss, throughput — display in live panel
+- [x] `netrecon stress bandwidth -t <ip> --rate 10Mbps` — controlled bandwidth test
+- [x] `netrecon stress latency -t <ip> --duration 60` — ping latency stress
+- [x] `netrecon stress concurrent -t <ip> -p 80 --connections 500` — TCP connection storm
+- [x] Track: latency, jitter, packet loss, throughput — display in live panel
 
 ### Live Metrics Display
-- [ ] Real-time Rich `Live` display showing:
-  - [ ] Attack type + target
-  - [ ] Packets/sec sent (rolling 1s average)
-  - [ ] Total packets sent
-  - [ ] Estimated impact (% pool used for DHCP, etc.)
-  - [ ] Duration elapsed
-  - [ ] Stop with `Ctrl+C` → print final summary
+- [x] Real-time Rich `Live` display showing:
+  - [x] Attack type + target
+  - [x] Packets/sec sent (rolling 1s average)
+  - [x] Total packets sent
+  - [x] Estimated impact (% pool used for DHCP, etc.)
+  - [x] Duration elapsed
+  - [x] Stop with `Ctrl+C` → print final summary
 
 ### CLI Commands
-- [ ] `netrecon stress deauth -b AA:BB:CC -i wlan0mon --rate 100` — deauth flood
-- [ ] `netrecon stress deauth -b AA:BB:CC -c AA:BB:CC:DD:EE:FF` — target single client
-- [ ] `netrecon stress beacon -i wlan0mon -n 100 --ssid-list wordlists/ssids.txt`
-- [ ] `netrecon stress dhcp -i eth0 --count 500 --rate 50` — DHCP starvation
-- [ ] `netrecon stress arp -i eth0 --subnet 192.168.1.0/24` — ARP storm
-- [ ] `netrecon stress syn -t 192.168.1.1 -p 80 --rate 1000` — SYN flood
-- [ ] `netrecon stress udp -t 192.168.1.1 -p 53 --rate 5000` — UDP flood
-- [ ] `netrecon stress icmp -t 192.168.1.1 --size 1400 --rate 500` — ICMP flood
-- [ ] `netrecon stress wifi-auth-flood -b AA:BB:CC:DD -i wlan0mon` — auth flood
-- [ ] `netrecon stress bandwidth -t 192.168.1.1 --rate 10Mbps` — bandwidth test
+- [x] `netrecon stress deauth -b AA:BB:CC -i wlan0mon --rate 100` — deauth flood
+- [x] `netrecon stress deauth -b AA:BB:CC -c AA:BB:CC:DD:EE:FF` — target single client
+- [x] `netrecon stress beacon -i wlan0mon -n 100 --ssid-list wordlists/ssids.txt`
+- [x] `netrecon stress dhcp -i eth0 --count 500 --rate 50` — DHCP starvation
+- [x] `netrecon stress arp -i eth0 --subnet 192.168.1.0/24` — ARP storm
+- [x] `netrecon stress syn -t 192.168.1.1 -p 80 --rate 1000` — SYN flood
+- [x] `netrecon stress udp -t 192.168.1.1 -p 53 --rate 5000` — UDP flood
+- [x] `netrecon stress icmp -t 192.168.1.1 --size 1400 --rate 500` — ICMP flood
+- [x] `netrecon stress wifi-auth-flood -b AA:BB:CC:DD -i wlan0mon` — auth flood
+- [x] `netrecon stress bandwidth -t 192.168.1.1 --rate 10Mbps` — bandwidth test
 
 ---
 
@@ -163,8 +163,8 @@ def live_flood_display(attacker_fn, attack_name, target):
 ---
 
 ## 🧪 Tests
-- [ ] Test SYN flood packet crafting (flags="S", random src)
-- [ ] Test DHCP starvation packet structure
-- [ ] Test ARP storm packet count and rate
-- [ ] Test deauth reason code injection
-- [ ] Test live display updates without crash (mock attacker_fn)
+- [x] Test SYN flood packet crafting (flags="S", random src)
+- [x] Test DHCP starvation packet structure
+- [x] Test ARP storm packet count and rate
+- [x] Test deauth reason code injection
+- [x] Test live display updates without crash (mock attacker_fn)

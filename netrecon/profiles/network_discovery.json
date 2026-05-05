@@ -1,0 +1,12 @@
+{
+  "name": "network_discovery",
+  "description": "Host + service discovery — ARP scan, port scan, banner grab, report.",
+  "steps": [
+    {"module": "recon", "command": "hosts",   "args": {"interface": null, "timeout": 3}},
+    {"module": "scan",  "command": "ports",   "args": {"target": null, "ports": "22,80,443,8080,3389,445,21,23"}},
+    {"module": "scan",  "command": "banner",  "args": {"target": null}},
+    {"module": "report","command": "generate","args": {"format": "html", "auto_open": true}}
+  ],
+  "requires_root": false,
+  "system_deps": ["nmap"]
+}

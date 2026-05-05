@@ -127,3 +127,20 @@ def _build_replay_summary(report: dict) -> Table:
     findings = "\n".join(f"[{item['severity']}] {item['message']}" for item in report["findings"][:6])
     table.add_row("Findings", findings or "none")
     return table
+
+
+@app.command("launch")
+def launch(
+    compact:    Annotated[bool, typer.Option("--compact",  help="Minimal 2-pane view")] = False,
+    session_id: Annotated[str | None, typer.Option("--session", help="Session ID label")] = None,
+):
+    """🚀 Launch the full-screen Textual hacker TUI dashboard.
+
+    \\b
+    KEYBINDINGS  q=Quit  Tab=Next pane  F1-F4=Jump to pane
+    \\b
+    REQUIRES     pip install textual
+    """
+    from netrecon.tui.app import run_dashboard
+    run_dashboard(session_id=session_id or "", compact=compact)
+

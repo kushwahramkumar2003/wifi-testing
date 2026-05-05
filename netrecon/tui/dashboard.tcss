@@ -1,0 +1,115 @@
+/* NetRecon TUI Dashboard — Hacker Theme */
+
+/* ── Screen layout ─────────────────────────────────────────── */
+Screen {
+    background: #0D1117;
+    color: #C9D1D9;
+    layout: vertical;
+}
+
+Header {
+    background: #161B22;
+    color: #00FF41;
+    text-style: bold;
+    height: 1;
+}
+
+Footer {
+    background: #161B22;
+    color: #6E7681;
+    height: 1;
+}
+
+/* ── Main grid ─────────────────────────────────────────────── */
+#main_grid {
+    layout: grid;
+    grid-size: 2 3;
+    grid-gutter: 1;
+    grid-rows: 1fr 1fr 3;
+    padding: 0 1;
+    height: 1fr;
+}
+
+/* ── Pane borders ──────────────────────────────────────────── */
+.pane {
+    border: round #00FF41 30%;
+    padding: 0 1;
+}
+
+.pane:focus-within {
+    border: round #00FF41;
+}
+
+/* ── Packet stream ─────────────────────────────────────────── */
+#packet_stream {
+    border: round #00FF41 30%;
+    border-title-color: #00FF41;
+    border-subtitle-color: #6E7681;
+    scrollbar-color: #00FF41 #161B22;
+}
+
+/* ── Host table ────────────────────────────────────────────── */
+#host_table {
+    border: round #22D3EE 30%;
+    border-title-color: #22D3EE;
+    scrollbar-color: #22D3EE #161B22;
+}
+#host_table > .datatable--header {
+    color: #22D3EE;
+    background: #161B22;
+    text-style: bold;
+}
+#host_table > .datatable--cursor {
+    background: #1E293B;
+    color: #e2e8f0;
+}
+
+/* ── Attack status ─────────────────────────────────────────── */
+#attack_status {
+    border: round #F59E0B 30%;
+    border-title-color: #F59E0B;
+}
+
+/* ── Findings feed ─────────────────────────────────────────── */
+#findings_feed {
+    border: round #EF4444 30%;
+    border-title-color: #EF4444;
+    scrollbar-color: #EF4444 #161B22;
+}
+
+/* ── Command bar ───────────────────────────────────────────── */
+#cmd_bar {
+    layout: horizontal;
+    height: 3;
+    border: round #6E7681;
+    padding: 0 1;
+    column-span: 2;
+}
+
+#cmd_input {
+    width: 1fr;
+    background: #0D1117;
+    color: #00FF41;
+    border: none;
+}
+
+#cmd_output {
+    width: 2fr;
+    color: #C9D1D9;
+    overflow: hidden;
+}
+
+/* ── Protocol color classes ────────────────────────────────── */
+.proto-dns   { color: #22D3EE; }
+.proto-http  { color: #F59E0B; }
+.proto-https { color: #A78BFA; }
+.proto-tcp   { color: #60A5FA; }
+.proto-udp   { color: #34D399; }
+.proto-wifi  { color: #C084FC; }
+.proto-arp   { color: #FB923C; }
+
+/* ── Alert levels ──────────────────────────────────────────── */
+.alert-critical { color: #EF4444; text-style: bold; }
+.alert-warning  { color: #F59E0B; }
+.alert-info     { color: #22D3EE; }
+.alert-success  { color: #00FF00; text-style: bold; }

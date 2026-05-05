@@ -86,7 +86,7 @@ def clean(
 @app.command("merge")
 def merge(
     session_ids: Annotated[list[str], typer.Argument(help="Session ids to combine")],
-    merged_id: Annotated[str | None, typer.Option("--id", help="Optional merged session id")] = None,
+    merged_id:   Annotated[str | None, typer.Option("--id", help="Optional merged session id")] = None,
 ):
     """Merge multiple saved sessions into one aggregate assessment session."""
     try:
@@ -96,3 +96,67 @@ def merge(
     except Exception as exc:
         print_error(str(exc))
         raise typer.Exit(1)
+
+
+@app.command("export")
+def export(
+    session_id: Annotated[str | None, typer.Argument(help="Session id", show_default=False)] = None,
+    latest:     Annotated[bool, typer.Option("--latest")] = False,
+    fmt:        Annotated[str,  typer.Option("-f","--format", help="csv | json | pdf | timeline")] = "csv",
+    auto_open:  Annotated[bool, typer.Option("--open")] = False,
+):
+    """Export session data — csv, json, pdf, or interactive timeline HTML.
+
+    \\b
+    FORMATS
+      csv       Spreadsheet with hosts, ports, WiFi, credentials, MITM flows
+      json      Machine-readable full report
+      pdf       PDF via weasyprint (install: pip install weasyprint)
+      timeline  Interactive Chart.js timeline HTML
+    """
+    print_section(f"Export Report ({fmt.upper()})")
+    from netrecon.utils.reporter import (
+        generate_session_report, load_session, record_to_session_summary,
+        generate_timeline_html, _report_dir,
+    )
+    if fmt == "timeline":
+        session = load_session(session_id=session_id, latest=latest)
+        if not session:
+            print_error("No matching session found"); raise typer.Exit(1)
+        report = record_to_session_summary(session)
+        stem   = f"timeline_{report['session_id']}"
+        out    = str(_report_dir() / f"{stem}.html")
+        generate_timeline_html(report, out)
+        print_success(f"Timeline HTML → {out}")
+        if auto_open:
+            open_report_path(out)
+    else:
+        try:
+            generate_session_report(session_id=session_id, latest=latest,
+                                    fmt=fmt, auto_open=auto_open)
+        except Exception as exc:
+            print_error(str(exc)); raise typer.Exit(1)
+
+
+@app.command("timeline")
+def timeline(
+    session_id: Annotated[str | None, typer.Argument()] = None,
+    latest:     Annotated[bool, typer.Option("--latest")] = False,
+    auto_open:  Annotated[bool, typer.Option("--open")] = True,
+):
+    """Generate and open an interactive Chart.js session timeline."""
+    print_section("Timeline Export")
+    from netrecon.utils.reporter import (
+        load_session, record_to_session_summary,
+        generate_timeline_html, _report_dir,
+    )
+    session = load_session(session_id=session_id, latest=latest)
+    if not session:
+        print_error("No matching session found"); raise typer.Exit(1)
+    report = record_to_session_summary(session)
+    out = str(_report_dir() / f"timeline_{report['session_id']}.html")
+    generate_timeline_html(report, out)
+    print_success(f"Timeline → {out}")
+    if auto_open:
+        open_report_path(out)
+

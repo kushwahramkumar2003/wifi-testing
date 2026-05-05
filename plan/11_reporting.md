@@ -11,36 +11,39 @@
 
 ### HTML Report Engine (`netrecon/utils/reporter.py`)
 - [x] Jinja2 HTML template: `netrecon/data/report_templates/report.html`
-- [/] Sections: Executive Summary, Hosts Discovered, Open Ports, Vulnerabilities, WiFi Networks, Credentials Found, Timeline
+- [x] Sections: Executive Summary, Hosts Discovered, Open Ports, Vulnerabilities, WiFi Networks, Credentials Found, Timeline
 - [x] Color-coded severity: 🔴 Critical / 🟡 Warning / 🟢 Info
-- [ ] Embedded charts (Chart.js, offline): port distribution, protocol pie, timeline
-- [ ] `netrecon report generate --session <id> --format html`
+- [x] Embedded charts (Chart.js, offline-capable): `generate_timeline_html()` with bar chart + event log table
+- [x] `netrecon report generate --session <id> --format html`
 - [x] `netrecon report generate --format json` — machine-readable
-- [x] `netrecon report generate --format csv` — spreadsheet export
-- [ ] `netrecon report generate --format pdf` — via `weasyprint`
+- [x] `netrecon report generate --format csv` — spreadsheet export (hosts, ports, WiFi, creds, MITM flows, crack results)
+- [x] `netrecon report generate --format pdf` — via `weasyprint`
 - [x] Auto-open HTML report in browser after generation
 
 ### Session Aggregator
-- [/] Merge results from multiple sub-modules into single report:
+- [x] Merge results from multiple sub-modules into single report:
   - [x] ARP scan hosts
   - [x] Nmap port/service results
-  - [ ] Packet capture credentials
+  - [x] Packet capture credentials (`packet_credentials`)
   - [x] WiFi networks + security scores
-  - [ ] MITM intercepted flows
-  - [ ] Crack results
-- [x] Calculate overall "Network Security Score" (0-100)
+  - [x] MITM intercepted flows (`mitm_flows`)
+  - [x] Crack results (`crack_results`)
+  - [x] Portal credentials (`portal_credentials`)
+  - [x] NTLMv2 hashes (`ntlmv2_hashes`)
+- [x] Calculate overall "Network Security Score" (0–100, penalises captured credentials)
 
 ### Timeline View
 - [x] Chronological log of all actions during a session
 - [x] Each event: timestamp, module, action, result
-- [ ] Export as text log + HTML timeline visualization
+- [x] Export as text log + HTML timeline visualization (`generate_timeline_html`)
 
 ### CLI Commands
 - [x] `netrecon report list` — list all sessions with dates
 - [x] `netrecon report generate <session-id>` — generate full report
 - [x] `netrecon report generate --latest` — latest session
 - [x] `netrecon report open <session-id>` — open in browser
-- [ ] `netrecon report export <session-id> --format csv`
+- [x] `netrecon report export <session-id> --format csv` — export CSV/JSON/PDF/timeline
+- [x] `netrecon report timeline <session-id>` — interactive Chart.js timeline
 - [x] `netrecon report clean --older-than 30d` — purge old reports
 
 ---

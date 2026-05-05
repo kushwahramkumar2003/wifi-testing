@@ -23,6 +23,13 @@ def wifi_menu():
                 {"name": "📻  Set Channel", "value": "channel"},
                 {"name": "👥  List Clients on AP", "value": "clients"},
                 Separator("── Advanced ──"),
+                {"name": "🧬  PMKID Capture", "value": "pmkid"},
+                {"name": "🔐  WPS Scan / Attack", "value": "wps"},
+                {"name": "📡  Probe Request Harvester", "value": "probe"},
+                {"name": "🕵️   Hidden SSID Uncloaker", "value": "uncloak"},
+                {"name": "🛡️   Beacon Security Audit", "value": "beacon"},
+                {"name": "🐉  WPA3 Dragonblood Research", "value": "dragon"},
+                {"name": "📤  Management Frame Injection", "value": "mgmt"},
                 {"name": "🔄  Deauth via aireplay-ng", "value": "deauth_air"},
                 {"name": "🎯  Targeted Deauth (select from scan)", "value": "deauth_pick"},
                 Separator(),
@@ -35,6 +42,9 @@ def wifi_menu():
             "dongle": _dongle, "mon_on": _mon_on, "mon_off": _mon_off,
             "deauth": _deauth, "capture": _capture, "channel": _channel,
             "clients": _clients, "deauth_air": _deauth_air, "deauth_pick": _deauth_pick,
+            "pmkid": _pmkid, "wps": _wps, "probe": _probe_harvest,
+            "uncloak": _uncloak, "beacon": _beacon_audit,
+            "dragon": _dragonblood, "mgmt": _mgmt_inject,
         }
         actions[c]()
 
@@ -213,4 +223,187 @@ def _clients():
         display_clients(results)
     else:
         print_warning("No clients found.")
+    pause()
+
+
+def _pmkid():
+    print_section("PMKID Clientless Capture")
+    bssid = ask_text("Target AP BSSID:")
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    timeout = int(ask_number("Capture timeout (s):", 60, 10, 600))
+    do_crack = ask_confirm("Run hashcat after extraction?", False)
+    wordlist = ask_text("Wordlist path:", "wordlists/rockyou.txt") if do_crack else None
+    from netrecon.commands.wifi import pmkid
+    try:
+        pmkid(bssid=bssid, interface=iface, timeout=timeout, crack_enabled=do_crack, wordlist=wordlist)
+    except Exception as exc:
+        print_error(str(exc))
+    pause()
+
+
+def _wps():
+    print_section("WPS Scan / Attack")
+    mode = inquirer.select(
+        message="WPS action:",
+        choices=[
+            {"name": "Scan WPS APs with wash", "value": "scan"},
+            {"name": "Pixie Dust attack", "value": "pixie"},
+            {"name": "Smart attack (Pixie then PIN)", "value": "smart"},
+            {"name": "PIN brute-force", "value": "brute"},
+            {"name": "Cancel", "value": "cancel"},
+        ],
+        pointer="❯",
+    ).execute()
+    if mode == "cancel":
+        return
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    if mode == "scan":
+        from netrecon.modules.wps_attacker import WPSAttacker
+        try:
+            targets = WPSAttacker(iface).scan(int(ask_number("Timeout (s):", 30, 5, 180)))
+            table = make_table("WPS Targets", [("BSSID", "key"), ("CH", "accent"), ("WPS", "warning"), ("Locked", "value"), ("ESSID", "value")])
+            for t in targets:
+                table.add_row(t["bssid"], str(t["channel"]), str(t["wps_version"]), str(t["locked"]), t["essid"])
+            console.print(table)
+        except Exception as exc:
+            print_error(str(exc))
+        pause(); return
+    bssid = ask_text("Target BSSID:")
+    delay = float(ask_number("PIN delay seconds:", 1, 1, 30))
+    if not ask_confirm("WPS attacks may lock or destabilize some APs. Continue?", False):
+        return
+    from netrecon.modules.wps_attacker import WPSAttacker
+    attacker = WPSAttacker(iface)
+    try:
+        if mode == "pixie":
+            result = attacker.pixie_dust(bssid, on_output=lambda l: console.print(f"[dim]{l}[/dim]"))
+        elif mode == "smart":
+            result = attacker.pin_smart(bssid, delay=delay, on_output=lambda l: console.print(f"[dim]{l}[/dim]"))
+        else:
+            result = attacker.pin_bruteforce(bssid, delay=delay, on_output=lambda l: console.print(f"[dim]{l}[/dim]"))
+        if result.get("success"):
+            print_success(f"PIN={result.get('pin') or '?'} PSK={result.get('psk') or '?'}")
+        else:
+            print_warning("No PIN/PSK recovered.")
+    except Exception as exc:
+        print_error(str(exc))
+    pause()
+
+
+def _probe_harvest():
+    print_section("Probe Request Harvester")
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    duration = int(ask_number("Duration (s):", 60, 5, 3600))
+    karma = ask_confirm("Enable KARMA responses to harvested SSIDs?", False)
+    from netrecon.modules.probe_harvester import ProbeHarvester
+    harvester = ProbeHarvester(iface, karma=karma)
+    harvester.start()
+    try:
+        import time
+        for _ in range(duration):
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        harvester.stop()
+    table = make_table("Probe History", [("MAC", "key"), ("Vendor", "muted"), ("Known SSIDs", "value")])
+    for dev in harvester.history()[:30]:
+        table.add_row(dev["MAC"], dev["vendor"], ", ".join(dev["probed_ssids"][:8]))
+    console.print(table)
+    print_success("Saved probe history.")
+    pause()
+
+
+def _uncloak():
+    print_section("Hidden SSID Uncloaker")
+    bssid = ask_text("Hidden AP BSSID:")
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    timeout = int(ask_number("Timeout (s):", 120, 10, 1800))
+    from netrecon.modules.probe_harvester import HiddenSSIDUncloaker
+    uncloaker = HiddenSSIDUncloaker(iface, bssid, lambda e: print_success(f"Hidden AP ({e['bssid']}) -> SSID: {e['ssid']}"))
+    uncloaker.start()
+    try:
+        import time
+        deadline = time.time() + timeout
+        while time.time() < deadline and not uncloaker.result():
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        uncloaker.stop()
+    if not uncloaker.result():
+        print_warning("SSID not observed.")
+    pause()
+
+
+def _beacon_audit():
+    print_section("Beacon Security Audit")
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    duration = int(ask_number("Duration (s):", 30, 5, 300))
+    from netrecon.modules.beacon_auditor import BeaconAuditor
+    auditor = BeaconAuditor(iface)
+    auditor.start()
+    try:
+        import time
+        time.sleep(duration)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        auditor.stop()
+    table = make_table("Beacon Audit", [("Score", "accent"), ("SSID", "key"), ("BSSID", "value"), ("Enc", "warning"), ("Findings", "muted")])
+    for a in auditor.audits():
+        table.add_row(str(a.score), a.ssid, a.bssid, a.encryption, "; ".join(f.message for f in a.findings[:2]) or "No major issues")
+    console.print(table)
+    pause()
+
+
+def _dragonblood():
+    print_section("WPA3 Dragonblood Research")
+    if not ask_confirm("Research-only checks require explicit authorization. Continue?", False):
+        return
+    bssid = ask_text("Target BSSID:")
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    from netrecon.modules.dragonblood import DragonbloodTester
+    try:
+        tester = DragonbloodTester(iface, bssid, research_only=True)
+        for cve, desc in tester.side_channel_info().items():
+            print_info(f"{cve}: {desc}")
+        print_warning(tester.downgrade_note().details)
+        if ask_confirm("Run dragondrain wrapper if installed?", False):
+            result = tester.dragondrain_dos(lambda l: console.print(f"[dim]{l}[/dim]"))
+            print_info(f"{result.test}: {result.status} - {result.details}")
+    except Exception as exc:
+        print_error(str(exc))
+    pause()
+
+
+def _mgmt_inject():
+    print_section("Management Frame Injection")
+    if not ask_confirm("Management frame injection disrupts WiFi clients. Continue?", False):
+        return
+    bssid = ask_text("AP BSSID:")
+    iface = ask_text("Monitor interface:", session.get_monitor_iface())
+    mode = inquirer.select(
+        message="Frame mode:",
+        choices=["disassoc", "action", "auth-flood", "beacon-flood"],
+        pointer="❯",
+    ).execute()
+    target = ask_text("Target MAC:", "ff:ff:ff:ff:ff:ff")
+    count = int(ask_number("Frame count:", 50, 1, 100000))
+    from netrecon.modules.mgmt_injector import ManagementFrameInjector
+    inj = ManagementFrameInjector(iface)
+    try:
+        if mode == "disassoc":
+            sent = inj.disassoc_flood(bssid, target, count)
+        elif mode == "action":
+            sent = inj.action_frame(bssid, target, count=count)
+        elif mode == "auth-flood":
+            sent = inj.auth_flood(bssid, count)
+        else:
+            proc = inj.beacon_flood_mdk4()
+            print_info(f"mdk4 started with PID {proc.pid}.")
+            pause(); return
+        print_success(f"Sent {sent} frame(s).")
+    except Exception as exc:
+        print_error(str(exc))
     pause()
