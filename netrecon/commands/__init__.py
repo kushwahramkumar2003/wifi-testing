@@ -1,1 +1,1 @@
-# NetRecon Commands Package
+"""NetRecon command package."""

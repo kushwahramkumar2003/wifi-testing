@@ -572,6 +572,56 @@ def display_networks(networks: list[dict]):
     console.print(table)
 
 
+def analyze_channel_usage(networks: list[dict]) -> dict:
+    """Summarize WiFi channel usage with emphasis on 2.4 GHz overlap."""
+    summary = {
+        "channel_counts": {},
+        "channels_24ghz": {1: 0, 6: 0, 11: 0},
+        "overlap_channels": {},
+        "hidden_networks": 0,
+        "weak_security": [],
+    }
+    for net in networks:
+        raw_channel = str(net.get("channel", "")).strip()
+        try:
+            channel = int(raw_channel)
+        except ValueError:
+            continue
+        summary["channel_counts"][channel] = summary["channel_counts"].get(channel, 0) + 1
+        if 1 <= channel <= 14:
+            if channel in summary["channels_24ghz"]:
+                summary["channels_24ghz"][channel] += 1
+            elif channel not in (1, 6, 11):
+                summary["overlap_channels"][channel] = summary["overlap_channels"].get(channel, 0) + 1
+        essid = (net.get("essid") or "").strip()
+        if not essid:
+            summary["hidden_networks"] += 1
+        enc = str(net.get("encryption", "")).upper()
+        if "WEP" in enc or "OPN" in enc or "OPEN" in enc:
+            summary["weak_security"].append({
+                "essid": essid or "<hidden>",
+                "channel": channel,
+                "encryption": enc or "OPN",
+            })
+    return summary
+
+
+def display_channel_analysis(summary: dict):
+    """Display WiFi channel usage analysis."""
+    table = make_table("WiFi Channel Analysis", [
+        ("Metric", "key"),
+        ("Value", "value"),
+    ])
+    preferred = ", ".join(f"{ch}:{count}" for ch, count in summary["channels_24ghz"].items())
+    overlaps = ", ".join(f"{ch}:{count}" for ch, count in sorted(summary["overlap_channels"].items())) or "none"
+    weak = ", ".join(f"{item['essid']}@ch{item['channel']}({item['encryption']})" for item in summary["weak_security"][:8]) or "none"
+    table.add_row("Preferred 2.4 GHz Channels", preferred)
+    table.add_row("Overlapping 2.4 GHz Channels", overlaps)
+    table.add_row("Hidden Networks", str(summary["hidden_networks"]))
+    table.add_row("Weak Security", weak)
+    console.print(table)
+
+
 def scan_clients(interface: str, ap_bssid: str, channel: int, duration: int = 15) -> list[dict]:
     """Scan for clients connected to a specific access point.
 

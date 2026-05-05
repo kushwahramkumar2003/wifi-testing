@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetRecon Report - {{ report.session_id }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; color: #c9d1d9; background: #0d1117; }
+    h1, h2 { color: #58a6ff; margin-bottom: 8px; }
+    .band { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0 24px; }
+    .metric { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px; }
+    .metric strong { display: block; font-size: 20px; color: #3fb950; }
+    .severity-critical { color: #ff7b72; }
+    .severity-warning { color: #d29922; }
+    .severity-info { color: #3fb950; }
+    table { width: 100%; border-collapse: collapse; background: #161b22; margin-bottom: 24px; }
+    th, td { border: 1px solid #30363d; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #21262d; }
+    .muted { color: #8b949e; }
+    .timeline-item { padding: 10px 0; border-bottom: 1px solid #30363d; }
+    .timeline-item:last-child { border-bottom: none; }
+    code { background: #161b22; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>NetRecon Security Assessment</h1>
+  <p class="muted">Session <code>{{ report.session_id }}</code> | type <code>{{ report.attack_type }}</code> | status <code>{{ report.status }}</code></p>
+
+  <div class="band">
+    <div class="metric"><span>Security Score</span><strong>{{ report.score }}/100</strong></div>
+    <div class="metric"><span>Hosts</span><strong>{{ report.summary.host_count }}</strong></div>
+    <div class="metric"><span>Open Ports</span><strong>{{ report.summary.port_count }}</strong></div>
+    <div class="metric"><span>WiFi Networks</span><strong>{{ report.summary.wifi_count }}</strong></div>
+    <div class="metric"><span>Banners</span><strong>{{ report.summary.banner_count }}</strong></div>
+    <div class="metric"><span>Nmap Records</span><strong>{{ report.summary.nmap_count }}</strong></div>
+  </div>
+
+  <h2>Executive Summary</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Interface</td><td>{{ report.interface or "n/a" }}</td></tr>
+    <tr><td>Target IP</td><td>{{ report.target_ip or "n/a" }}</td></tr>
+    <tr><td>Target MAC</td><td>{{ report.target_mac or "n/a" }}</td></tr>
+    <tr><td>Started</td><td>{{ report.started_at }}</td></tr>
+    <tr><td>Finished</td><td>{{ report.finished_at or "n/a" }}</td></tr>
+    <tr><td>Attached Files</td><td>{{ report.output_files|join(", ") if report.output_files else "none" }}</td></tr>
+  </table>
+
+  <h2>Findings</h2>
+  <table>
+    <tr><th>Severity</th><th>Message</th></tr>
+    {% for finding in report.findings %}
+    <tr>
+      <td class="severity-{{ finding.severity }}">{{ finding.severity }}</td>
+      <td>{{ finding.message }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>Hosts Discovered</h2>
+  <table>
+    <tr><th>IP</th><th>MAC</th><th>Vendor</th></tr>
+    {% for host in report.results.discovered_hosts %}
+    <tr><td>{{ host.ip }}</td><td>{{ host.mac }}</td><td>{{ host.vendor }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>Open Ports</h2>
+  <table>
+    <tr><th>Port</th><th>State</th><th>Service</th></tr>
+    {% for port in report.results.open_ports %}
+    <tr><td>{{ port.port }}</td><td>{{ port.state }}</td><td>{{ port.service }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>Service Banners</h2>
+  <table>
+    <tr><th>Port</th><th>Service</th><th>Banner</th></tr>
+    {% for item in report.results.service_banners %}
+    <tr><td>{{ item.port }}</td><td>{{ item.service }}</td><td>{{ item.banner }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>Nmap Results</h2>
+  <table>
+    <tr><th>Host</th><th>Port</th><th>Service</th><th>Version</th><th>OS</th></tr>
+    {% for item in report.results.nmap_results %}
+    <tr>
+      <td>{{ item.host }}</td>
+      <td>{{ item.port }}</td>
+      <td>{{ item.service }}</td>
+      <td>{{ item.product }} {{ item.version }} {{ item.extra }}</td>
+      <td>{{ item.os }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <h2>WiFi Networks</h2>
+  <table>
+    <tr><th>SSID</th><th>BSSID</th><th>Channel</th><th>Security</th><th>Power</th></tr>
+    {% for ap in report.results.wifi_networks %}
+    <tr><td>{{ ap.essid }}</td><td>{{ ap.bssid }}</td><td>{{ ap.channel }}</td><td>{{ ap.encryption }}</td><td>{{ ap.power }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h2>WiFi Channel Analysis</h2>
+  <table>
+    <tr><th>Metric</th><th>Value</th></tr>
+    <tr><td>Preferred 2.4 GHz Channels</td><td>{{ report.results.wifi_channel_analysis.channels_24ghz if report.results.wifi_channel_analysis else "n/a" }}</td></tr>
+    <tr><td>Overlap Channels</td><td>{{ report.results.wifi_channel_analysis.overlap_channels if report.results.wifi_channel_analysis else "n/a" }}</td></tr>
+    <tr><td>Hidden Networks</td><td>{{ report.results.wifi_channel_analysis.hidden_networks if report.results.wifi_channel_analysis else "n/a" }}</td></tr>
+  </table>
+
+  <h2>Topology Snapshot</h2>
+  <table>
+    <tr><th>Field</th><th>Value</th></tr>
+    <tr><td>Gateway</td><td>{{ report.results.topology.gateway if report.results.topology else "n/a" }}</td></tr>
+    <tr><td>Target</td><td>{{ report.results.topology.target if report.results.topology else "n/a" }}</td></tr>
+    <tr><td>NAT Boundary</td><td>{{ report.results.topology.nat_boundary if report.results.topology else "n/a" }}</td></tr>
+    <tr><td>Traceroute</td><td>{{ report.results.topology.traceroute if report.results.topology else "n/a" }}</td></tr>
+  </table>
+
+  <h2>Timeline</h2>
+  <div>
+    {% for event in report.timeline %}
+    <div class="timeline-item">
+      <strong>{{ event.timestamp }}</strong> - {{ event.module }} - {{ event.action }} - {{ event.result }}
+    </div>
+    {% endfor %}
+  </div>
+</body>
+</html>

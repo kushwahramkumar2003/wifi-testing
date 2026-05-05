@@ -4,6 +4,10 @@ ARP scanning and TCP SYN port scanning using Scapy.
 """
 
 import time
+import socket
+import ssl
+import subprocess
+import shutil
 from netrecon.utils.console import (
     console, print_success, print_error, print_info, print_warning, make_table
 )
@@ -144,6 +148,287 @@ def display_ports(ports: list[dict], target: str):
         )
 
     console.print(table)
+
+
+def banner_grab(target: str, ports: list[int], timeout: float = 3.0) -> list[dict]:
+    """Attempt safe service banner grabs over TCP."""
+    print_info(f"Banner grabbing {len(ports)} port(s) on {target}...")
+    results = []
+    for port in ports:
+        service = _get_service_name(port)
+        try:
+            entry = _grab_single_banner(target, port, service, timeout)
+            if entry:
+                results.append(entry)
+        except Exception:
+            continue
+    print_success(f"Collected {len(results)} banner(s)")
+    return results
+
+
+def display_banners(banners: list[dict], target: str):
+    """Display service banners in a Rich table."""
+    table = make_table(f"Service Banners — {target}", [
+        ("Port", "key"),
+        ("Service", "value"),
+        ("Transport", "muted"),
+        ("Banner", "value"),
+    ])
+    for item in banners:
+        table.add_row(
+            str(item["port"]),
+            item.get("service", "unknown"),
+            item.get("transport", "tcp"),
+            item.get("banner", "")[:120],
+        )
+    console.print(table)
+
+
+NMAP_PROFILES = {
+    "quick": "-T4 -F",
+    "full": "-T4 -p 1-65535 -sV",
+    "stealth": "-sS -T2 -f",
+    "aggressive": "-A -T4",
+    "vuln": "-T4 --script vuln",
+}
+
+
+def resolve_nmap_profile(profile: str) -> str:
+    """Map a named profile to Nmap arguments."""
+    return NMAP_PROFILES.get(profile, profile)
+
+
+def nmap_scan(target: str, profile: str = "quick") -> list[dict]:
+    """Run an optional Nmap scan when nmap support is installed."""
+    args = resolve_nmap_profile(profile)
+    print_info(f"Nmap scan on {target} using profile '{profile}'...")
+
+    try:
+        import nmap
+    except ImportError:
+        print_warning("python-nmap is not installed.")
+        return []
+
+    if not shutil.which("nmap"):
+        print_warning("nmap binary is not installed.")
+        return []
+
+    scanner = nmap.PortScanner()
+    try:
+        scanner.scan(hosts=target, arguments=args)
+    except Exception as exc:
+        print_error(f"Nmap scan failed: {exc}")
+        return []
+
+    results = []
+    for host in scanner.all_hosts():
+        host_data = scanner[host]
+        os_guess = ""
+        if host_data.get("osmatch"):
+            os_guess = host_data["osmatch"][0].get("name", "")
+        for proto in host_data.all_protocols():
+            for port, info in host_data[proto].items():
+                results.append({
+                    "host": host,
+                    "port": int(port),
+                    "state": info.get("state", ""),
+                    "service": info.get("name", ""),
+                    "product": info.get("product", ""),
+                    "version": info.get("version", ""),
+                    "extra": info.get("extrainfo", ""),
+                    "os": os_guess,
+                    "profile": profile,
+                })
+    print_success(f"Nmap returned {len(results)} record(s)")
+    return results
+
+
+def display_nmap_results(results: list[dict], target: str):
+    """Display parsed Nmap results."""
+    table = make_table(f"Nmap Results — {target}", [
+        ("Host", "muted"),
+        ("Port", "key"),
+        ("State", "value"),
+        ("Service", "value"),
+        ("Version", "muted"),
+        ("OS", "muted"),
+    ])
+    for row in results:
+        version = " ".join(part for part in [row.get("product", ""), row.get("version", ""), row.get("extra", "")] if part).strip()
+        table.add_row(
+            row.get("host", target),
+            str(row.get("port", "")),
+            row.get("state", ""),
+            row.get("service", ""),
+            version or "n/a",
+            row.get("os", "") or "n/a",
+        )
+    console.print(table)
+
+
+def topology_snapshot(target: str | None = None) -> dict:
+    """Build a conservative local route snapshot."""
+    snapshot = {
+        "gateway": None,
+        "target": target,
+        "route": [],
+        "traceroute": [],
+        "nat_boundary": False,
+    }
+
+    try:
+        default_route = subprocess.run(
+            ["ip", "route", "show", "default"],
+            capture_output=True, text=True, timeout=5,
+        )
+        parts = default_route.stdout.strip().split()
+        if "via" in parts:
+            snapshot["gateway"] = parts[parts.index("via") + 1]
+    except Exception:
+        pass
+
+    if target:
+        try:
+            route = subprocess.run(
+                ["ip", "route", "get", target],
+                capture_output=True, text=True, timeout=5,
+            )
+            snapshot["route"] = _parse_route_get(route.stdout)
+        except Exception:
+            pass
+
+        traceroute_cmd = None
+        if shutil.which("tracepath"):
+            traceroute_cmd = ["tracepath", "-n", target]
+        elif shutil.which("traceroute"):
+            traceroute_cmd = ["traceroute", "-n", "-m", "6", target]
+        if traceroute_cmd:
+            try:
+                result = subprocess.run(traceroute_cmd, capture_output=True, text=True, timeout=20)
+                snapshot["traceroute"] = _parse_traceroute_output(result.stdout)
+            except Exception:
+                pass
+
+    route_ips = [hop.get("ip") for hop in snapshot["traceroute"] if hop.get("ip")]
+    private_seen = any(_is_private_ipv4(ip) for ip in route_ips)
+    public_seen = any((not _is_private_ipv4(ip)) for ip in route_ips if ip not in {"?", None})
+    snapshot["nat_boundary"] = private_seen and public_seen
+    return snapshot
+
+
+def display_topology(snapshot: dict):
+    """Display local route and topology data."""
+    table = make_table("Topology Snapshot", [
+        ("Field", "key"),
+        ("Value", "value"),
+    ])
+    table.add_row("Gateway", snapshot.get("gateway") or "n/a")
+    table.add_row("Target", snapshot.get("target") or "n/a")
+    route_summary = " -> ".join(
+        part for part in [
+            snapshot.get("route", [{}])[0].get("src") if snapshot.get("route") else None,
+            snapshot.get("route", [{}])[0].get("via") if snapshot.get("route") else None,
+            snapshot.get("target"),
+        ] if part
+    ) or "n/a"
+    table.add_row("Route", route_summary)
+    hops = ", ".join(f"{hop.get('hop')}:{hop.get('ip')}" for hop in snapshot.get("traceroute", [])[:8]) or "n/a"
+    table.add_row("Traceroute", hops)
+    table.add_row("NAT Boundary", "yes" if snapshot.get("nat_boundary") else "no")
+    console.print(table)
+
+
+def _grab_single_banner(target: str, port: int, service: str, timeout: float) -> dict | None:
+    sock = socket.create_connection((target, port), timeout=timeout)
+    sock.settimeout(timeout)
+    try:
+        if port in (443, 8443):
+            context = ssl.create_default_context()
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
+            with context.wrap_socket(sock, server_hostname=target) as tls_sock:
+                tls_sock.sendall(_request_payload(target, port))
+                banner = _recv_banner(tls_sock)
+        else:
+            sock.sendall(_request_payload(target, port))
+            banner = _recv_banner(sock)
+    finally:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+    if not banner:
+        return None
+    return {
+        "port": port,
+        "service": service,
+        "transport": "tcp",
+        "banner": banner.strip(),
+    }
+
+
+def _request_payload(target: str, port: int) -> bytes:
+    if port in (80, 8080, 8000, 8443, 443):
+        return f"HEAD / HTTP/1.0\r\nHost: {target}\r\n\r\n".encode()
+    return b""
+
+
+def _recv_banner(sock: socket.socket) -> str:
+    try:
+        data = sock.recv(1024)
+    except Exception:
+        return ""
+    return data.decode("utf-8", errors="ignore").strip()
+
+
+def _parse_route_get(output: str) -> list[dict]:
+    entries = []
+    stripped = output.strip()
+    if not stripped:
+        return entries
+    parts = stripped.split()
+    entry = {"dst": parts[0] if parts else ""}
+    if "via" in parts:
+        entry["via"] = parts[parts.index("via") + 1]
+    if "dev" in parts:
+        entry["dev"] = parts[parts.index("dev") + 1]
+    if "src" in parts:
+        entry["src"] = parts[parts.index("src") + 1]
+    entries.append(entry)
+    return entries
+
+
+def _parse_traceroute_output(output: str) -> list[dict]:
+    hops = []
+    for line in output.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        parts = stripped.split()
+        if not parts[0].isdigit():
+            continue
+        hop = {"hop": int(parts[0]), "ip": "?", "raw": stripped}
+        for token in parts[1:]:
+            if token[0].isdigit():
+                hop["ip"] = token
+                break
+        hops.append(hop)
+    return hops
+
+
+def _is_private_ipv4(ip: str) -> bool:
+    if not ip or ip == "?":
+        return False
+    try:
+        first, second, *_ = [int(part) for part in ip.split(".")]
+    except Exception:
+        return False
+    return (
+        first == 10 or
+        (first == 172 and 16 <= second <= 31) or
+        (first == 192 and second == 168)
+    )
 
 
 def _lookup_vendor(mac: str) -> str:

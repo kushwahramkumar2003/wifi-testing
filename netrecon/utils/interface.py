@@ -6,6 +6,7 @@ Enumerate interfaces, detect monitor mode, get IP/MAC/gateway info.
 import subprocess
 import re
 import psutil
+from pathlib import Path
 from netrecon.utils.console import console, print_error, make_table
 
 
@@ -83,6 +84,64 @@ def get_wireless_interfaces() -> list[str]:
     return wireless
 
 
+def get_wireless_capabilities(iface: str) -> dict:
+    """Return a conservative capability view for a wireless interface."""
+    capabilities = {
+        "interface": iface,
+        "bands": [],
+        "channels_24ghz": [],
+        "channels_5ghz": [],
+        "supports_monitor": False,
+        "driver": "unknown",
+        "driver_source": "unavailable",
+    }
+
+    try:
+        result = subprocess.run(
+            ["iw", "phy"],
+            capture_output=True, text=True, timeout=8,
+        )
+        current_block: list[str] = []
+        found_iface = False
+        for raw_line in result.stdout.splitlines():
+            line = raw_line.rstrip()
+            stripped = line.strip()
+            if stripped.startswith("Wiphy "):
+                current_block = []
+                found_iface = False
+            current_block.append(stripped)
+            if stripped.startswith("Interface ") and stripped.split()[-1] == iface:
+                found_iface = True
+            if found_iface and stripped.startswith("* "):
+                channel_match = re.search(r"\* (\d+) MHz \[(\d+)\]", stripped)
+                if channel_match:
+                    channel = int(channel_match.group(2))
+                    if 1 <= channel <= 14:
+                        capabilities["channels_24ghz"].append(channel)
+                    else:
+                        capabilities["channels_5ghz"].append(channel)
+            if found_iface and stripped == "* monitor":
+                capabilities["supports_monitor"] = True
+        if capabilities["channels_24ghz"]:
+            capabilities["bands"].append("2.4ghz")
+        if capabilities["channels_5ghz"]:
+            capabilities["bands"].append("5ghz")
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        pass
+
+    driver_link = Path("/sys/class/net") / iface / "device" / "driver"
+    try:
+        resolved = driver_link.resolve(strict=True)
+        capabilities["driver"] = resolved.name
+        capabilities["driver_source"] = str(resolved)
+    except FileNotFoundError:
+        pass
+
+    capabilities["channels_24ghz"] = sorted(set(capabilities["channels_24ghz"]))
+    capabilities["channels_5ghz"] = sorted(set(capabilities["channels_5ghz"]))
+    return capabilities
+
+
 def get_default_gateway() -> str | None:
     """Get the default gateway IP address."""
     try:
@@ -147,4 +206,18 @@ def display_interfaces():
             mode_style,
         )
 
+    console.print(table)
+
+
+def display_wireless_capabilities(iface: str):
+    data = get_wireless_capabilities(iface)
+    table = make_table(f"Wireless Capability Audit: {iface}", [
+        ("Field", "key"),
+        ("Value", "value"),
+    ])
+    table.add_row("Bands", ", ".join(data["bands"]) or "unknown")
+    table.add_row("2.4 GHz Channels", ", ".join(map(str, data["channels_24ghz"])) or "none")
+    table.add_row("5 GHz Channels", ", ".join(map(str, data["channels_5ghz"])) or "none")
+    table.add_row("Monitor Mode", "yes" if data["supports_monitor"] else "no")
+    table.add_row("Driver", data["driver"])
     console.print(table)

@@ -5,11 +5,15 @@ Interface listing, MAC changer, tool dependency check, report export.
 
 import typer
 import shutil
+import subprocess
 from typing import Optional
 from typing_extensions import Annotated
 from netrecon.utils.console import (
     console, print_section, print_info, print_success, print_error, print_warning, make_table
 )
+from netrecon.config_manager import config_manager
+from netrecon.registry import registry
+from netrecon.utils.interface import display_wireless_capabilities
 
 app = typer.Typer(
     name="utils",
@@ -82,64 +86,77 @@ def mac(
 def check():
     """Verify all required security tools are installed."""
     print_section("Dependency Check")
+    config_manager.load()
+    registry.discover()
 
     tools = {
-        "aircrack-ng": "WPA cracking",
-        "airmon-ng": "Monitor mode control",
-        "airodump-ng": "WiFi scanning & capture",
-        "aireplay-ng": "Packet injection & deauth",
-        "hashcat": "Hash cracking (GPU-accelerated)",
-        "iw": "Wireless interface management",
-        "iwconfig": "Wireless config (legacy)",
-        "ip": "Network interface management",
-        "ethtool": "NIC diagnostics",
-        "python3": "Python runtime",
+        "aircrack-ng": ("WPA cracking", True),
+        "airmon-ng": ("Monitor mode control", True),
+        "airodump-ng": ("WiFi scanning & capture", True),
+        "aireplay-ng": ("Packet injection & deauth", True),
+        "hashcat": ("Hash cracking", True),
+        "iw": ("Wireless interface management", True),
+        "iwconfig": ("Wireless config", True),
+        "ip": ("Network interface management", True),
+        "ethtool": ("NIC diagnostics", True),
+        "python3": ("Python runtime", True),
+        "hcxdumptool": ("PMKID capture", False),
+        "hcxpcapngtool": ("Hash conversion", False),
+        "hostapd": ("AP services", False),
+        "dnsmasq": ("DHCP/DNS services", False),
+        "mitmproxy": ("HTTP debugging proxy", False),
+        "iptables": ("Packet filtering", False),
+        "nmap": ("Advanced network mapper", False),
+        "masscan": ("High-speed port scan", False),
+        "mdk4": ("802.11 stress testing", False),
+        "netdiscover": ("ARP discovery", False),
+        "tcpdump": ("Packet capture", False),
+        "ettercap": ("Legacy MITM tooling", False),
+        "bettercap": ("MITM framework", False),
+        "john": ("Password cracking", False),
+        "tshark": ("Packet inspection", False),
+        "curl": ("Downloads", False),
     }
 
-    optional_tools = {
-        "john": "John the Ripper (password cracking)",
-        "nmap": "Network mapper (advanced scanning)",
-        "macchanger": "MAC address spoofing",
-        "tshark": "CLI packet capture (Wireshark)",
-        "hcxdumptool": "PMKID capture",
-        "hcxpcapngtool": "Convert captures to hashcat format",
-        "netcat": "Network utility",
-        "nc": "Netcat (alternative name)",
-        "curl": "URL transfer tool",
+    install_hints = {
+        "apt": "sudo apt install aircrack-ng hashcat iw net-tools hcxtools hostapd dnsmasq mitmproxy nmap masscan tcpdump ettercap-text-only bettercap",
+        "pacman": "sudo pacman -S aircrack-ng hashcat iw wireless_tools hcxtools hostapd dnsmasq mitmproxy nmap masscan tcpdump ettercap bettercap",
+        "yum": "sudo yum install aircrack-ng hashcat iw wireless-tools hcxtools hostapd dnsmasq mitmproxy nmap masscan tcpdump ettercap bettercap",
     }
 
     table = make_table("Required Tools", [
         ("Tool", "key"),
         ("Status", "value"),
+        ("Version", "muted"),
         ("Purpose", "muted"),
     ])
 
     all_found = True
-    for tool, purpose in tools.items():
+    missing_required = []
+    missing_optional = []
+    for tool, (purpose, required) in tools.items():
         path = shutil.which(tool)
+        version = "n/a"
         if path:
-            table.add_row(tool, "[success]✔ Installed[/success]", purpose)
+            try:
+                result = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=3)
+                first_line = (result.stdout or result.stderr).splitlines()[0].strip()
+                version = first_line[:48] if first_line else "detected"
+            except Exception:
+                version = "detected"
+
+        status_text = "[success]✔ Installed[/success]" if path else ("[error]✘ Missing[/error]" if required else "[warning]○ Not found[/warning]")
+        if path:
+            table.add_row(tool, status_text, version, purpose)
         else:
-            table.add_row(tool, "[error]✘ Missing[/error]", purpose)
-            all_found = False
+            table.add_row(tool, status_text, "-", purpose)
+            if required:
+                missing_required.append(tool)
+                all_found = False
+            else:
+                missing_optional.append(tool)
 
     console.print(table)
-
-    # Optional tools
-    table2 = make_table("Optional Tools", [
-        ("Tool", "key"),
-        ("Status", "value"),
-        ("Purpose", "muted"),
-    ])
-
-    for tool, purpose in optional_tools.items():
-        path = shutil.which(tool)
-        if path:
-            table2.add_row(tool, "[success]✔ Installed[/success]", purpose)
-        else:
-            table2.add_row(tool, "[warning]○ Not found[/warning]", purpose)
-
-    console.print(table2)
 
     # Python packages
     print_section("Python Packages")
@@ -148,6 +165,8 @@ def check():
         "typer": "CLI framework",
         "rich": "Terminal UI & formatting",
         "psutil": "System & process utilities",
+        "jinja2": "Report templates",
+        "textual": "Future TUI app shell",
     }
 
     table3 = make_table("Python Dependencies", [
@@ -166,12 +185,29 @@ def check():
 
     console.print(table3)
 
+    print_section("Registry")
+    table4 = make_table("Safe Modules", [("Name", "key"), ("Dependencies", "muted")])
+    for module in registry.list_modules():
+        deps = [f"{name}:{'ok' if ok else 'missing'}" for name, ok in module.dependency_status().items()]
+        table4.add_row(module.name, ", ".join(deps) or "none")
+    console.print(table4)
+
+    print_section("Adapter Audit")
+    try:
+        display_wireless_capabilities(config_manager.get().get("interface", "wlan0"))
+    except Exception as exc:
+        print_warning(f"Capability audit skipped: {exc}")
+
     if all_found:
         print_success("All required dependencies are installed!")
     else:
-        print_warning("Some dependencies are missing. Install with:")
+        print_warning(f"Missing required tools: {', '.join(missing_required)}")
+        if missing_optional:
+            print_info(f"Missing optional tools: {', '.join(missing_optional)}")
+        print_warning("Install suggestions:")
+        for distro, command in install_hints.items():
+            console.print(f"[muted]{distro}: {command}[/muted]")
         console.print("[muted]  pip install -r requirements.txt[/muted]")
-        console.print("[muted]  sudo pacman -S aircrack-ng hashcat[/muted]")
 
 
 @app.command()

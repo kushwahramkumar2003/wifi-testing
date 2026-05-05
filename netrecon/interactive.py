@@ -9,16 +9,24 @@ from InquirerPy.separator import Separator
 from netrecon.utils.console import console, print_banner
 from netrecon.utils.root_check import is_root
 from netrecon.core.session import session
+from netrecon.config_manager import config_manager
+from netrecon.utils.logger import setup_logger
 from netrecon.menus.recon_menu import recon_menu
 from netrecon.menus.wifi_menu import wifi_menu
 from netrecon.menus.crack_menu import crack_menu
 from netrecon.menus.stress_menu import stress_menu
 from netrecon.menus.utils_menu import utils_menu
 from netrecon.menus.workflow_menu import workflow_menu
+from netrecon.menus.safe_ops_menu import safe_ops_menu
+from netrecon.menus.mitm_menu import mitm_menu
+from netrecon.menus.evil_twin_menu import evil_twin_menu
+from netrecon.menus.report_menu import report_menu
 
 
 def run_interactive():
     """Main interactive menu loop with cleanup on exit."""
+    config = config_manager.load()
+    setup_logger(config["output_dir"], config["log_level"])
     print_banner()
 
     # Register cleanup so monitor mode is always restored on exit
@@ -34,7 +42,11 @@ def run_interactive():
         "wifi": wifi_menu,
         "crack": crack_menu,
         "stress": stress_menu,
+        "mitm": mitm_menu,
+        "evil_twin": evil_twin_menu,
         "utils": utils_menu,
+        "safe_ops": safe_ops_menu,
+        "report": report_menu,
     }
 
     while True:
@@ -49,8 +61,12 @@ def run_interactive():
                     Separator("── Modules ──"),
                     {"name": "🔍  Recon       — Scanning & discovery", "value": "recon"},
                     {"name": "📡  WiFi        — Monitor, deauth, handshake", "value": "wifi"},
+                    {"name": "👿  Evil Twin   — Rogue AP, KARMA, captive portal", "value": "evil_twin"},
                     {"name": "🔓  Crack       — WPA, hashcat, John the Ripper", "value": "crack"},
                     {"name": "⚡  Stress      — Network load testing", "value": "stress"},
+                    {"name": "🕵️   MITM        — ARP poison, intercept, SSL strip", "value": "mitm"},
+                    {"name": "🧭  Safe Ops    — Profiles, modules, capture metadata", "value": "safe_ops"},
+                    {"name": "📊  Reports     — Sessions, exports, replay", "value": "report"},
                     {"name": "🛠   Utils       — Interfaces, MAC, checks", "value": "utils"},
                     Separator(),
                     {"name": "🚪  Exit", "value": "exit"},

@@ -1,4 +1,4 @@
-"""Recon submenu — ARP scan, port scan, WiFi scan, interface info."""
+"""Recon submenu — safe host/port/WiFi scans and aggregate pipelines."""
 from InquirerPy import inquirer
 from InquirerPy.separator import Separator
 from netrecon.utils.console import console, print_section, print_info, print_warning, print_error
@@ -13,7 +13,10 @@ def recon_menu():
             choices=[
                 {"name": "🌐  ARP Scan — discover LAN devices", "value": "arp"},
                 {"name": "🔌  Port Scan — scan target ports", "value": "ports"},
+                {"name": "🪪  Banner Grab — read service greetings", "value": "banner"},
                 {"name": "📡  WiFi Scan — nearby SSIDs (auto-detects mode)", "value": "wifi"},
+                {"name": "🧭  Topology Snapshot — route and hops", "value": "topology"},
+                {"name": "🗺   Full Safe Recon Pipeline", "value": "all"},
                 {"name": "ℹ️   Interface Info", "value": "info"},
                 Separator(),
                 {"name": "⬅  Back", "value": "back"},
@@ -21,7 +24,15 @@ def recon_menu():
         ).execute()
         if c == "back":
             return
-        {"arp": _arp, "ports": _ports, "wifi": _wifi, "info": _info}[c]()
+        {
+            "arp": _arp,
+            "ports": _ports,
+            "banner": _banner,
+            "wifi": _wifi,
+            "topology": _topology,
+            "all": _all,
+            "info": _info,
+        }[c]()
 
 
 def _arp():
@@ -89,6 +100,60 @@ def _wifi():
             save_scan_results(nets, "wifi_scan")
     else:
         print_warning("No networks found. Try: sudo ip link set <iface> up")
+    pause()
+
+
+def _banner():
+    print_section("Banner Grab")
+    target = ask_text("Target IP:")
+    pr = ask_text("Ports (e.g. 21,22,80,443,8080):", "21,22,80,443,8080")
+    timeout = float(ask_number("Timeout per port (s):", 3, 1, 15))
+    from netrecon.utils.validators import validate_ip, validate_port_range, parse_port_range
+    if not validate_ip(target):
+        print_error(f"Invalid IP: {target}"); pause(); return
+    if not validate_port_range(pr):
+        print_error(f"Invalid range: {pr}"); pause(); return
+    from netrecon.core.scanner import banner_grab, display_banners
+    results = banner_grab(target, parse_port_range(pr), timeout)
+    if results:
+        display_banners(results, target)
+    else:
+        print_warning("No banners collected.")
+    pause()
+
+
+def _topology():
+    print_section("Topology Snapshot")
+    target = ask_text("Optional target IP (blank=local route only):", "")
+    from netrecon.core.scanner import topology_snapshot, display_topology
+    result = topology_snapshot(target or None)
+    display_topology(result)
+    pause()
+
+
+def _all():
+    print_section("Full Safe Recon Pipeline")
+    iface = ask_text("Primary interface:", "wlan0")
+    net = ask_text("Network CIDR (blank=auto):", "")
+    target = ask_text("Target IP for deeper scans (blank=first discovered host):", "")
+    pr = ask_text("Ports for deeper scans:", "21,22,80,443,8080")
+    wifi_iface = ask_text("WiFi interface for environment scan (blank=skip):", "")
+    wifi_dur = int(ask_number("WiFi scan duration (s):", 15, 5, 120))
+    profile = inquirer.select(
+        message="Nmap profile:",
+        choices=["quick", "full", "stealth", "aggressive", "vuln"],
+        pointer="❯",
+    ).execute()
+    from netrecon.commands.scan import scan_all
+    scan_all(
+        interface=iface,
+        network=net or None,
+        target=target or None,
+        port_range=pr,
+        wifi_interface=wifi_iface or None,
+        wifi_duration=wifi_dur,
+        nmap_profile=profile,
+    )
     pause()
 
 

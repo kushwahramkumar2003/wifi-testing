@@ -142,3 +142,8 @@ def clients(
             save_scan_results(results, "client_scan")
     else:
         print_warning("No clients found.")
+
+
+# ── Register Evil Twin & KARMA commands ───────────────────────────────────────
+from netrecon.commands.evil_twin_cmds import register_evil_twin_commands  # noqa: E402
+register_evil_twin_commands(app)
