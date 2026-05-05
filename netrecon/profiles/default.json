@@ -1,0 +1,9 @@
+{
+  "name": "default",
+  "description": "Baseline profile for adapter audits, scanning defaults, and session logging.",
+  "hardware": {
+    "primary_band": "2.4ghz",
+    "preferred_channels_24ghz": [1, 6, 11],
+    "scan_dwell_seconds": 6
+  }
+}

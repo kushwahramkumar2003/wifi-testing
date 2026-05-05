@@ -1,19 +1,49 @@
 {
-    "default_interface": "wlan0",
-    "monitor_interface": "wlan0mon",
-    "wordlist_dir": "./wordlists",
-    "output_dir": "./output",
-    "default_wordlist": "./wordlists/rockyou.txt",
-    "tools": {
-        "aircrack-ng": "/usr/bin/aircrack-ng",
-        "airmon-ng": "/usr/bin/airmon-ng",
-        "airodump-ng": "/usr/bin/airodump-ng",
-        "aireplay-ng": "/usr/bin/aireplay-ng",
-        "hashcat": "/usr/bin/hashcat",
-        "iwconfig": "/usr/bin/iwconfig",
-        "iw": "/usr/sbin/iw"
+  "version": "2.0",
+  "interface": "wlan0",
+  "monitor_interface": "wlan0mon",
+  "output_dir": "output",
+  "log_level": "INFO",
+  "auto_cleanup": true,
+  "wordlist_dir": "wordlists",
+  "default_wordlist": "wordlists/rockyou.txt",
+  "hardware": {
+    "primary_band": "2.4ghz",
+    "adapter_label": "",
+    "driver_hint": "",
+    "supports_monitor_mode": true,
+    "supports_packet_injection": false,
+    "preferred_channels_24ghz": [1, 6, 11],
+    "scan_dwell_seconds": 6
+  },
+  "modules": {
+    "adapter_audit": {
+      "enabled": true
     },
-    "scan_timeout": 30,
-    "deauth_default_count": 10,
-    "handshake_timeout": 60
+    "passive_scan": {
+      "enabled": true,
+      "duration": 15
+    },
+    "session_logging": {
+      "enabled": true
+    }
+  },
+  "cracking": {
+    "wordlist_dir": "wordlists",
+    "hashcat_rules": [],
+    "gpu_enabled": false
+  },
+  "reporting": {
+    "format": ["html", "json"],
+    "auto_open": false
+  },
+  "tool_paths": {
+    "aircrack-ng": "/usr/bin/aircrack-ng",
+    "airmon-ng": "/usr/bin/airmon-ng",
+    "airodump-ng": "/usr/bin/airodump-ng",
+    "aireplay-ng": "/usr/bin/aireplay-ng",
+    "hashcat": "/usr/bin/hashcat",
+    "iwconfig": "/usr/bin/iwconfig",
+    "iw": "/usr/sbin/iw"
+  }
 }
