@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grand Hotel — Guest WiFi</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      background: linear-gradient(160deg, #2d1b00 0%, #5c3d11 50%, #8b6914 100%);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    }
+    .card {
+      background: #fffdf7; border-radius: 4px; width: 400px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.6);
+      overflow: hidden;
+    }
+    .header {
+      background: linear-gradient(135deg, #8b6914, #c9a227);
+      color: #fff; text-align: center; padding: 32px 24px;
+    }
+    .logo { font-size: 2.2rem; margin-bottom: 6px; }
+    .header h1 { font-size: 1.4rem; letter-spacing: 3px; text-transform: uppercase; }
+    .header p  { font-size: .8rem; opacity: .85; margin-top: 4px; letter-spacing: 1px; }
+    .body { padding: 36px 36px 28px; }
+    .welcome { text-align: center; color: #5c3d11; margin-bottom: 24px; }
+    .welcome h2 { font-size: 1.1rem; }
+    .welcome p  { font-size: .85rem; color: #888; margin-top: 4px; }
+    label { display: block; font-size: .8rem; color: #5c3d11; font-weight: bold;
+            letter-spacing: .5px; text-transform: uppercase; margin-bottom: 4px; }
+    input {
+      width: 100%; padding: 11px 13px; margin-bottom: 16px;
+      border: 1px solid #d4b896; border-radius: 2px; font-size: .95rem;
+      background: #fdf8f0; transition: border-color .2s;
+    }
+    input:focus { outline: none; border-color: #8b6914; background: #fff; }
+    button {
+      width: 100%; padding: 13px;
+      background: linear-gradient(135deg, #8b6914, #c9a227);
+      color: #fff; border: none; border-radius: 2px; font-size: .95rem;
+      font-family: inherit; letter-spacing: 1.5px; text-transform: uppercase;
+      cursor: pointer; transition: opacity .2s;
+    }
+    button:hover { opacity: .88; }
+    .footer { padding: 16px 36px; border-top: 1px solid #f0e8d8;
+              text-align: center; font-size: .75rem; color: #aaa; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="logo">🏨</div>
+      <h1>The Grand Hotel</h1>
+      <p>Complimentary Guest WiFi</p>
+    </div>
+    <div class="body">
+      <div class="welcome">
+        <h2>Welcome, Valued Guest</h2>
+        <p>Please sign in to enjoy complimentary internet access.</p>
+      </div>
+      <form method="POST" action="/">
+        <label for="email">Email / Loyalty Number</label>
+        <input type="email" id="email" name="email" placeholder="guest@example.com" required>
+        <label for="password">Room Password / PIN</label>
+        <input type="password" id="password" name="password" placeholder="••••••" required>
+        <button type="submit">Access Internet</button>
+      </form>
+    </div>
+    <div class="footer">Your session is encrypted and secure. Enjoy your stay.</div>
+  </div>
+</body>
+</html>

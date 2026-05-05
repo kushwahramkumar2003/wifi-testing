@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Café Connect — Free WiFi</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f0e8;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    }
+    .card {
+      background: #fff; border-radius: 20px; width: 370px;
+      box-shadow: 0 12px 40px rgba(111,78,55,0.18);
+      overflow: hidden; border: 1.5px solid #e8d5c0;
+    }
+    .header {
+      background: linear-gradient(135deg, #6f4e37, #a0522d);
+      padding: 30px 24px 24px; text-align: center; color: #fff;
+    }
+    .header .cup { font-size: 2.8rem; }
+    .header h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: 1px; margin-top: 8px; }
+    .header p  { font-size: .82rem; opacity: .8; margin-top: 3px; }
+    .body { padding: 32px 32px 24px; }
+    .msg { background: #fdf6ef; border-left: 3px solid #a0522d; padding: 10px 14px;
+           border-radius: 4px; font-size: .85rem; color: #6f4e37; margin-bottom: 22px; }
+    label { font-size: .82rem; font-weight: 600; color: #5a3e2b;
+            text-transform: uppercase; letter-spacing: .4px; margin-bottom: 5px; display: block; }
+    input {
+      width: 100%; padding: 12px 14px; margin-bottom: 14px;
+      border: 1.5px solid #e0c9b1; border-radius: 10px; font-size: .95rem;
+      background: #fdf8f3; transition: border-color .2s;
+    }
+    input:focus { outline: none; border-color: #a0522d; background: #fff; }
+    button {
+      width: 100%; padding: 13px;
+      background: linear-gradient(135deg, #6f4e37, #c07830);
+      color: #fff; border: none; border-radius: 10px; font-size: 1rem;
+      font-weight: 600; cursor: pointer; transition: opacity .2s;
+    }
+    button:hover { opacity: .88; }
+    .footer { padding: 14px 32px; border-top: 1px solid #f0e0cc;
+              text-align: center; font-size: .75rem; color: #b8936a; }
+    .wifi { color: #a0522d; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="cup">☕</div>
+      <h1>Café Connect</h1>
+      <p>Free WiFi for our valued customers</p>
+    </div>
+    <div class="body">
+      <div class="msg">☕ Enjoy unlimited WiFi with your purchase. Login below.</div>
+      <form method="POST" action="/">
+        <label for="email">Email Address</label>
+        <input type="email" id="email" name="email" placeholder="your@email.com" required autocomplete="email">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" required>
+        <button type="submit">☕ Connect &amp; Browse</button>
+      </form>
+    </div>
+    <div class="footer">📶 Secure connection · 2 hour session limit</div>
+  </div>
+</body>
+</html>
