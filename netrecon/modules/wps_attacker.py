@@ -11,6 +11,16 @@ from pathlib import Path
 from typing import Callable, Optional
 
 
+def _iface_exists(iface: str) -> bool:
+    """Check that a network interface exists in the OS."""
+    try:
+        r = subprocess.run(["ip", "link", "show", iface],
+                          capture_output=True, text=True, timeout=5)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
 PIN_RE = re.compile(r"(?:WPS PIN|Pin|PIN)\s*[:=]\s*'?([0-9]{4,8})'?", re.I)
 PSK_RE = re.compile(r"(?:WPA PSK|PSK|passphrase)\s*[:=]\s*'?([^'\r\n]+)'?", re.I)
 
@@ -48,7 +58,12 @@ class WPSAttacker:
 
     def scan(self, timeout: int = 30) -> list[dict]:
         if not shutil.which("wash"):
-            raise RuntimeError("wash not found. Install reaver/wash.")
+            raise RuntimeError("wash not found. Install: sudo pacman -S reaver  or  apt install reaver")
+        if not _iface_exists(self.interface):
+            raise RuntimeError(
+                f"Interface '{self.interface}' not found. "
+                "Enable monitor mode first: netrecon wifi monitor --interface wlan0"
+            )
         proc = subprocess.run(
             ["wash", "-i", self.interface],
             capture_output=True,
@@ -61,7 +76,19 @@ class WPSAttacker:
 
     def _run_reaver(self, args: list[str], on_output: Optional[Callable[[str], None]] = None) -> dict:
         if not shutil.which("reaver"):
-            raise RuntimeError("reaver not found.")
+            raise RuntimeError("reaver not found. Install: sudo pacman -S reaver  or  apt install reaver")
+        # Extract interface from args (it follows -i)
+        iface = self.interface
+        for i, arg in enumerate(args):
+            if arg == "-i" and i + 1 < len(args):
+                iface = args[i + 1]
+                break
+        if not _iface_exists(iface):
+            raise RuntimeError(
+                f"Interface '{iface}' not found. "
+                "Enable monitor mode first: netrecon wifi monitor --interface wlan0"
+            )
+
         proc = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         output = []
         for line in proc.stdout or []:

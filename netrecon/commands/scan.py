@@ -393,19 +393,33 @@ def scan_all(
     from netrecon.core.wifi_manager import (
         scan_networks, display_networks, analyze_channel_usage, display_channel_analysis,
     )
-    from netrecon.utils.interface import get_interface_network
+    from netrecon.utils.interface import get_interface_network, get_interfaces
 
+    # Graceful network detection — try specified interface, then auto-detect from any UP interface
     if network is None:
         network = get_interface_network(interface)
     if network is None:
-        raise typer.BadParameter(f"Could not detect network for {interface}")
+        # Try to find any interface that has an IP
+        for iface_info in get_interfaces():
+            candidate = get_interface_network(iface_info["name"])
+            if candidate:
+                print_warning(f"{interface} has no IP. Using {iface_info['name']} ({candidate}) for host scan.")
+                interface = iface_info["name"]
+                network = candidate
+                break
+    if network is None:
+        print_warning(
+            f"Could not detect a local network on '{interface}'. "
+            "Host scanning will be skipped. Provide --network <CIDR> to enable it, "
+            "or connect to a network first."
+        )
     if target and not validate_ip(target):
         raise typer.BadParameter(f"Invalid target IP address: {target}")
     if not validate_port_range(port_range):
         raise typer.BadParameter(f"Invalid port range: {port_range}")
 
     ports_list = parse_port_range(port_range)
-    attack = session.start_attack_session("full_safe_recon", interface=interface, target_ip=target or network)
+    attack = session.start_attack_session("full_safe_recon", interface=interface, target_ip=target or network or "unknown")
     session.record_attack_event("pipeline_started", "running", details={
         "network": network,
         "target": target,
@@ -414,11 +428,16 @@ def scan_all(
     })
 
     try:
-        hosts_results = arp_scan(interface, network, 3)
-        display_hosts(hosts_results)
-        session.record_attack_event("hosts_complete", "completed", details={"count": len(hosts_results)})
+        hosts_results = []
+        if network:
+            hosts_results = arp_scan(interface, network, 3)
+            display_hosts(hosts_results)
+            session.record_attack_event("hosts_complete", "completed", details={"count": len(hosts_results)})
+        else:
+            print_warning("Skipping host scan (no network detected).")
 
         selected_target = target or (hosts_results[0]["ip"] if hosts_results else None)
+
         ports_results = []
         banner_results = []
         nmap_results = []

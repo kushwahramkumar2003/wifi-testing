@@ -499,16 +499,43 @@ def topology_snapshot(target: str | None = None) -> dict:
         "ttl_anomalies": [],
     }
 
+    # 1. Try default route via `ip route show default`
     try:
-        default_route = subprocess.run(
-            ["ip", "route", "show", "default"],
-            capture_output=True, text=True, timeout=5,
-        )
-        parts = default_route.stdout.strip().split()
+        r = subprocess.run(["ip", "route", "show", "default"],
+                           capture_output=True, text=True, timeout=5)
+        parts = r.stdout.strip().split()
         if "via" in parts:
             snapshot["gateway"] = parts[parts.index("via") + 1]
     except Exception:
         pass
+
+    # 2. Fallback: scan all routes for any default gateway
+    if not snapshot["gateway"]:
+        try:
+            r = subprocess.run(["ip", "route", "show"],
+                               capture_output=True, text=True, timeout=5)
+            for line in r.stdout.splitlines():
+                parts = line.split()
+                if parts and parts[0] == "default" and "via" in parts:
+                    snapshot["gateway"] = parts[parts.index("via") + 1]
+                    break
+        except Exception:
+            pass
+
+    # 3. Fallback: try `ip neigh` to find the MAC gateway from ARP table
+    if not snapshot["gateway"]:
+        try:
+            r = subprocess.run(["ip", "neigh", "show"],
+                               capture_output=True, text=True, timeout=5)
+            for line in r.stdout.splitlines():
+                # Typically: <gateway_ip> dev <iface> lladdr <mac> REACHABLE
+                if "REACHABLE" in line or "STALE" in line or "DELAY" in line:
+                    parts = line.split()
+                    if parts and _is_private_ipv4(parts[0]):
+                        snapshot["gateway"] = parts[0]
+                        break
+        except Exception:
+            pass
 
     if target:
         try:
